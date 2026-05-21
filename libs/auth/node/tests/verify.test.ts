@@ -98,7 +98,24 @@ describe('jwtMiddleware (context-aware factory)', () => {
       { AUTH_BASE_URL: 'https://auth.example.com' },
     );
 
+    expect(seenUrls).toHaveLength(1);
     expect(seenUrls).toEqual(['https://auth.example.com']);
     expect(res.status).toBe(401); // expected: signature/JWKS verification fails
+  });
+
+  it('still works with a plain string authBaseUrl (string branch)', async () => {
+    const app = new Hono<{ Bindings: { AUTH_BASE_URL: string } }>();
+    app.use(jwtMiddleware('https://auth.example.com'));
+    app.get('/test', (c) => c.json({ ok: true }));
+
+    // Bearer header included so the middleware reaches the verifyToken call.
+    // verifyToken will reject (JWKS unreachable) → 401, which is what we expect.
+    const res = await app.request(
+      '/test',
+      { headers: { Authorization: 'Bearer aaa.bbb.ccc' } },
+      { AUTH_BASE_URL: 'https://auth.example.com' },
+    );
+
+    expect(res.status).toBe(401);
   });
 });
