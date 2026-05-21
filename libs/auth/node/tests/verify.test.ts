@@ -77,14 +77,28 @@ describe('verify (dispatcher)', () => {
 });
 
 describe('jwtMiddleware (context-aware factory)', () => {
-  it('accepts a function that resolves authBaseUrl from the request context', async () => {
+  it('invokes the context-getter to resolve authBaseUrl on each authenticated request', async () => {
+    const seenUrls: string[] = [];
     const app = new Hono<{ Bindings: { AUTH_BASE_URL: string } }>();
-    app.use(jwtMiddleware((c) => c.env.AUTH_BASE_URL));
+    app.use(
+      jwtMiddleware((c) => {
+        seenUrls.push(c.env.AUTH_BASE_URL);
+        return c.env.AUTH_BASE_URL;
+      }),
+    );
     app.get('/test', (c) => c.json({ ok: true }));
 
-    // Without an Authorization header, expect 401 (proving the middleware ran
-    // and resolved the URL — if URL resolution failed, we'd see a different error).
-    const res = await app.request('/test', {}, { AUTH_BASE_URL: 'https://auth.example.com' });
-    expect(res.status).toBe(401);
+    // Send a Bearer header so the middleware proceeds past the no-header
+    // short-circuit and actually calls the URL getter before verifyToken.
+    // The token is a fake JWT — verifyToken will fail with a JWKS error
+    // (returning 401) — but the getter MUST have been invoked first.
+    const res = await app.request(
+      '/test',
+      { headers: { Authorization: 'Bearer aaa.bbb.ccc' } },
+      { AUTH_BASE_URL: 'https://auth.example.com' },
+    );
+
+    expect(seenUrls).toEqual(['https://auth.example.com']);
+    expect(res.status).toBe(401); // expected: signature/JWKS verification fails
   });
 });
