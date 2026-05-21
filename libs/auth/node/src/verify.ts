@@ -47,7 +47,9 @@ export async function verify(
   throw new Error('Session tokens are not supported yet — only JWTs are accepted at this time.');
 }
 
-export function jwtMiddleware(authBaseUrl: string): MiddlewareHandler {
+export function jwtMiddleware(
+  authBaseUrl: string | ((c: Context) => string),
+): MiddlewareHandler {
   return async (c: Context, next) => {
     const header = c.req.header('Authorization');
     if (!header?.startsWith('Bearer ')) {
@@ -55,7 +57,8 @@ export function jwtMiddleware(authBaseUrl: string): MiddlewareHandler {
     }
     const token = header.slice(7);
     try {
-      const user = await verifyToken(token, authBaseUrl);
+      const url = typeof authBaseUrl === 'function' ? authBaseUrl(c) : authBaseUrl;
+      const user = await verifyToken(token, url);
       c.set('user', user);
       await next();
     } catch {
