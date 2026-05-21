@@ -58,4 +58,37 @@ describe('defineEntity', () => {
     });
     expect((entity as any).__meta).toEqual({});
   });
+
+  it('includes baseColumns (id, createdAt, modifiedAt) in the produced table', () => {
+    const entity = defineEntity({
+      table: 'widgets',
+      columns: { label: text({ notNull: true }) },
+    });
+    const cols = (entity as any)[Symbol.for('drizzle:Columns')];
+    expect(Object.keys(cols)).toEqual(expect.arrayContaining(['id', 'createdAt', 'modifiedAt', 'label']));
+  });
+
+  it('snake-cases camelCase column names', () => {
+    const entity = defineEntity({
+      table: 'widgets',
+      columns: { ownerId: text({ notNull: true }), createdBy: text({}) },
+    });
+    const cols = (entity as any)[Symbol.for('drizzle:Columns')];
+    // Drizzle stores the SQL column name on `.name`
+    expect(cols.ownerId.name).toBe('owner_id');
+    expect(cols.createdBy.name).toBe('created_by');
+  });
+
+  it('applies notNull when specified in column opts', () => {
+    const entity = defineEntity({
+      table: 'widgets',
+      columns: {
+        required: text({ notNull: true }),
+        optional: text({}),
+      },
+    });
+    const cols = (entity as any)[Symbol.for('drizzle:Columns')];
+    expect(cols.required.notNull).toBe(true);
+    expect(cols.optional.notNull).toBe(false);
+  });
 });
