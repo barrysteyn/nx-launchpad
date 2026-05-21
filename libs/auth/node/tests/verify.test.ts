@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, beforeAll } from 'vitest';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
-import { verifyToken, jwtMiddleware } from '../src/verify';
-import { verify } from '../src/verify';
+import { verify, verifyToken, jwtMiddleware } from '../src/verify';
 
 let privateKey: CryptoKey;
 let publicKey: CryptoKey;

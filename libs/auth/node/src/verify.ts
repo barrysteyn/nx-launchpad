@@ -32,6 +32,7 @@ export async function verifyToken(
 }
 
 function looksLikeJwt(token: string): boolean {
+  // JWTs have exactly three base64url segments separated by '.'
   const parts = token.split('.');
   return parts.length === 3 && parts.every((p) => p.length > 0);
 }
