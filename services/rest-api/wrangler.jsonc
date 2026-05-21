@@ -7,29 +7,32 @@
   "observability": { "enabled": true },
   "env": {
     "staging": {
-      "name": "<placeholder-project-name>-staging-rest-api",
+      // Replace `placeholder-project-name` with your real PROJECT_NAME and
+      // `placeholder-domain` with your real apex domain after the first deploy.
+      "name": "placeholder-project-name-staging-rest-api",
       "vars": {
         "ENVIRONMENT": "staging",
-        "AUTH_BASE_URL": "https://auth.staging.<placeholder-domain>"
+        "AUTH_BASE_URL": "https://auth.staging.placeholder-domain"
       },
+      // IDs are filled in from the `terraform output` after the first `nx run services/rest-api:tf-apply:staging`.
       "kv_namespaces": [
-        { "binding": "CONFIG_KV", "id": "<placeholder-config-kv-id>" }
+        { "binding": "CONFIG_KV", "id": "0000000000000000000000000000000000" }
       ],
       "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "<placeholder-hyperdrive-id>" }
+        { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
       ]
     },
     "production": {
-      "name": "<placeholder-project-name>-production-rest-api",
+      "name": "placeholder-project-name-production-rest-api",
       "vars": {
         "ENVIRONMENT": "production",
-        "AUTH_BASE_URL": "https://auth.<placeholder-domain>"
+        "AUTH_BASE_URL": "https://auth.placeholder-domain"
       },
       "kv_namespaces": [
-        { "binding": "CONFIG_KV", "id": "<placeholder-config-kv-id>" }
+        { "binding": "CONFIG_KV", "id": "0000000000000000000000000000000000" }
       ],
       "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "<placeholder-hyperdrive-id>" }
+        { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
       ]
     }
   }
