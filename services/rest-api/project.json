@@ -79,6 +79,130 @@
         "command": "npx wrangler dev",
         "cwd": "{projectRoot}"
       }
+    },
+    "tf-fmt": {
+      "executor": "nx:run-commands",
+      "options": { "command": "terraform fmt -recursive", "cwd": "{projectRoot}/infra" }
+    },
+    "tf-init-local": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "rm -rf {projectRoot}/infra/environments/staging/.terraform",
+          "terraform -chdir={projectRoot}/infra/environments/staging init -backend=false",
+          "rm -rf {projectRoot}/infra/environments/production/.terraform",
+          "terraform -chdir={projectRoot}/infra/environments/production init -backend=false"
+        ],
+        "parallel": false
+      }
+    },
+    "tf-validate": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["tf-init-local"],
+      "options": {
+        "commands": [
+          "terraform -chdir={projectRoot}/infra/environments/staging validate",
+          "terraform -chdir={projectRoot}/infra/environments/production validate"
+        ],
+        "parallel": false
+      }
+    },
+    "tf-init": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "staging": {
+          "command": "terraform -chdir={projectRoot}/infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl"
+        },
+        "production": {
+          "command": "terraform -chdir={projectRoot}/infra/environments/production init -backend-config=../../../../../libs/infra/terraform/backend.hcl"
+        }
+      }
+    },
+    "tf-plan": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "staging": {
+          "command": "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform plan",
+          "cwd": "{projectRoot}/infra/environments/staging"
+        },
+        "production": {
+          "command": "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform plan",
+          "cwd": "{projectRoot}/infra/environments/production"
+        }
+      }
+    },
+    "tf-apply": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "staging": {
+          "cwd": "{projectRoot}/infra/environments/staging",
+          "commands": [
+            "terraform init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform apply -auto-approve"
+          ],
+          "parallel": false
+        },
+        "production": {
+          "cwd": "{projectRoot}/infra/environments/production",
+          "commands": [
+            "terraform init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform apply -auto-approve"
+          ],
+          "parallel": false
+        }
+      }
+    },
+    "tf-destroy": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "staging": {
+          "cwd": "{projectRoot}/infra/environments/staging",
+          "commands": [
+            "terraform init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform destroy -auto-approve"
+          ],
+          "parallel": false
+        },
+        "production": {
+          "cwd": "{projectRoot}/infra/environments/production",
+          "commands": [
+            "terraform init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform destroy -auto-approve"
+          ],
+          "parallel": false
+        }
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": { "command": "npx vite build", "cwd": "{projectRoot}" },
+      "configurations": {
+        "staging":    { "command": "CLOUDFLARE_ENV=staging npx vite build" },
+        "production": { "command": "CLOUDFLARE_ENV=production npx vite build --mode production" }
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": { "cwd": "{projectRoot}", "parallel": false, "forwardAllArgs": false },
+      "configurations": {
+        "staging": {
+          "commands": [
+            "terraform -chdir=infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/staging apply -auto-approve",
+            "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit migrate",
+            "npx wrangler deploy -e staging --var PROJECT_NAME:$PROJECT_NAME"
+          ]
+        },
+        "production": {
+          "commands": [
+            "terraform -chdir=infra/environments/production init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
+            "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/production apply -auto-approve",
+            "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate",
+            "npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME"
+          ]
+        }
+      }
     }
   }
 }
