@@ -1,10 +1,62 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { eq } from 'drizzle-orm';
+import { eq, getTableColumns, getTableName } from 'drizzle-orm';
 import { createInsertSchema, createUpdateSchema } from 'drizzle-zod';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 type EntityWithMeta = PgTable & { __meta: Record<string, Record<string, unknown>> };
+
+type FieldMeta = {
+  label: string;
+  type: 'text' | 'number' | 'boolean' | 'timestamp' | 'enum' | 'jsonb' | 'uuid';
+  required: boolean;
+  hidden?: boolean;
+  updatable?: boolean;
+  filterable?: boolean;
+  sortable?: boolean;
+  enumValues?: string[];
+};
+
+function humanize(name: string): string {
+  const spaced = name.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ');
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1).trim();
+}
+
+function drizzleColumnType(col: any): FieldMeta['type'] {
+  const ct: string = col.columnType ?? '';
+  if (/UUID/i.test(ct)) return 'uuid';
+  if (/Jsonb/i.test(ct)) return 'jsonb';
+  if (/Timestamp|Date/i.test(ct)) return 'timestamp';
+  if (/Integer|Number|Numeric/i.test(ct)) return 'number';
+  if (/Boolean/i.test(ct)) return 'boolean';
+  if (col.enumValues) return 'enum';
+  return 'text';
+}
+
+function deriveMetadata(entity: EntityWithMeta) {
+  const columns = getTableColumns(entity);
+  const overrides = entity.__meta ?? {};
+  const fields: Record<string, FieldMeta> = {};
+
+  for (const [fieldName, col] of Object.entries(columns)) {
+    const c = col as any;
+    const type = drizzleColumnType(c);
+    const base: FieldMeta = {
+      label: humanize(fieldName),
+      type,
+      required: c.notNull === true,
+    };
+    if (type === 'enum') {
+      base.enumValues = c.enumValues ?? [];
+    }
+    fields[fieldName] = { ...base, ...(overrides[fieldName] ?? {}) } as FieldMeta;
+  }
+
+  return {
+    name: getTableName(entity),
+    fields,
+  };
+}
 
 type RouterEnv = {
   Variables: { db: any };
@@ -25,6 +77,8 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
     const rows = await c.var.db.select().from(entity);
     return c.json(rows);
   });
+
+  app.get('/metadata', (c) => c.json(deriveMetadata(entity)));
 
   app.get('/:id', async (c) => {
     const id = c.req.param('id');

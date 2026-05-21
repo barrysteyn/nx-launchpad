@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Hono } from 'hono';
-import { defineEntity, text } from '../../src/framework/define-entity';
+import { defineEntity, text, jsonb, pgEnum } from '../../src/framework/define-entity';
 import { createResourceRouter } from '../../src/framework/resource-router';
 
 const widgets = defineEntity({
@@ -92,5 +92,60 @@ describe('createResourceRouter', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(Array.isArray(body)).toBe(true);
+  });
+});
+
+const widgetsWithMeta = defineEntity({
+  table: 'widgets_with_meta',
+  columns: {
+    label: text({ notNull: true }),
+    status: pgEnum(['ACTIVE', 'ARCHIVED'])({ notNull: true }),
+    extra: jsonb<{ k: string }>({ notNull: true }),
+  },
+  meta: {
+    label: { filterable: true, sortable: true },
+  },
+});
+
+describe('GET /metadata', () => {
+  let metaApp: Hono;
+
+  beforeEach(() => {
+    metaApp = new Hono();
+    metaApp.use(async (c, next) => {
+      c.set('db', mockDb());
+      await next();
+    });
+    metaApp.route('/', createResourceRouter(widgetsWithMeta));
+  });
+
+  it('returns { name, fields } derived from columns + sparse meta', async () => {
+    const res = await metaApp.request('/metadata');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    expect(body.name).toBe('widgets_with_meta');
+
+    expect(body.fields.label).toMatchObject({
+      label: 'Label',
+      type: 'text',
+      required: true,
+      filterable: true,
+      sortable: true,
+    });
+    expect(body.fields.status).toMatchObject({
+      type: 'enum',
+      enumValues: ['ACTIVE', 'ARCHIVED'],
+      required: true,
+    });
+    expect(body.fields.extra).toMatchObject({
+      type: 'jsonb',
+      required: true,
+    });
+
+    // baseColumns surfaced
+    expect(body.fields.id).toBeDefined();
+    expect(body.fields.createdAt).toBeDefined();
+    expect(body.fields.modifiedAt).toBeDefined();
   });
 });
