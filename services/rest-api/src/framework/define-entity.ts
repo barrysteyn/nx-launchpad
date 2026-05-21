@@ -32,3 +32,105 @@ export function pgEnum<V extends string>(values: readonly V[]) {
     values: values as readonly string[],
   });
 }
+
+import {
+  pgTable,
+  text as drizzleText,
+  integer as drizzleInteger,
+  timestamp as drizzleTimestamp,
+  boolean as drizzleBoolean,
+  jsonb as drizzleJsonb,
+  uuid,
+  pgEnum as drizzlePgEnum,
+  index,
+  type PgEnum,
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
+// Spine columns merged into every entity.
+const baseColumns = {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: drizzleTimestamp('created_at').notNull().defaultNow(),
+  modifiedAt: drizzleTimestamp('modified_at').notNull().defaultNow(),
+};
+
+// Cache pgEnum types so re-declaring the same set of values returns the same enum.
+const enumCache = new Map<string, PgEnum<[string, ...string[]]>>();
+function resolveEnum(name: string, values: readonly string[]): PgEnum<[string, ...string[]]> {
+  const key = `${name}:${values.join('|')}`;
+  const cached = enumCache.get(key);
+  if (cached) return cached;
+  const en = drizzlePgEnum(name, values as [string, ...string[]]);
+  enumCache.set(key, en);
+  return en;
+}
+
+function snakeCase(s: string) {
+  return s.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyColumnBuilder = any;
+
+function buildColumn(entityName: string, fieldName: string, marker: ColumnMarker): AnyColumnBuilder {
+  const colName = snakeCase(fieldName);
+  let col: AnyColumnBuilder;
+  switch (marker.kind) {
+    case 'text':
+      col = drizzleText(colName);
+      break;
+    case 'integer':
+      col = drizzleInteger(colName);
+      break;
+    case 'timestamp':
+      col = drizzleTimestamp(colName);
+      break;
+    case 'boolean':
+      col = drizzleBoolean(colName);
+      break;
+    case 'jsonb':
+      col = drizzleJsonb(colName);
+      break;
+    case 'enum': {
+      const en = resolveEnum(`${entityName}_${snakeCase(fieldName)}_enum`, marker.values);
+      col = en(colName);
+      break;
+    }
+    default:
+      throw new Error(`Unknown column kind: ${(marker as ColumnMarker).kind}`);
+  }
+  if (marker.opts.notNull) col = col.notNull();
+  if (marker.opts.unique) col = col.unique();
+  if (marker.opts.default !== undefined) col = col.default(marker.opts.default as never);
+  return col;
+}
+
+export type IndexSpec = { name: string; on: string };
+
+export type EntitySpec<Cols extends Record<string, ColumnMarker>> = {
+  table: string;
+  columns: Cols;
+  indexes?: IndexSpec[];
+  meta?: Record<string, Record<string, unknown>>;
+};
+
+export function defineEntity<Cols extends Record<string, ColumnMarker>>(
+  spec: EntitySpec<Cols>,
+) {
+  const userColumns = Object.fromEntries(
+    Object.entries(spec.columns).map(([k, v]) => [k, buildColumn(spec.table, k, v)]),
+  );
+  const table = pgTable(
+    spec.table,
+    { ...baseColumns, ...userColumns },
+    () =>
+      Object.fromEntries(
+        (spec.indexes ?? []).map((ix) => [
+          ix.name,
+          index(ix.name).on(sql.raw(`(${ix.on})`)),
+        ]),
+      ),
+  );
+  // Attach metadata — drizzle-kit ignores extra properties when introspecting.
+  return Object.assign(table, { __meta: spec.meta ?? {} });
+}
