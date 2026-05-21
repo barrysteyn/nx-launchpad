@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeAll } from 'vitest';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { Hono } from 'hono';
 import { verify, verifyToken, jwtMiddleware } from '../src/verify';
 
 let privateKey: CryptoKey;
@@ -72,5 +73,18 @@ describe('verify (dispatcher)', () => {
     await expect(
       verify('opaque-session-token', 'https://auth.example.com'),
     ).rejects.toThrow(/session.*not.*supported.*yet/i);
+  });
+});
+
+describe('jwtMiddleware (context-aware factory)', () => {
+  it('accepts a function that resolves authBaseUrl from the request context', async () => {
+    const app = new Hono<{ Bindings: { AUTH_BASE_URL: string } }>();
+    app.use(jwtMiddleware((c) => c.env.AUTH_BASE_URL));
+    app.get('/test', (c) => c.json({ ok: true }));
+
+    // Without an Authorization header, expect 401 (proving the middleware ran
+    // and resolved the URL — if URL resolution failed, we'd see a different error).
+    const res = await app.request('/test', {}, { AUTH_BASE_URL: 'https://auth.example.com' });
+    expect(res.status).toBe(401);
   });
 });
