@@ -5,9 +5,6 @@
   "main": "src/index.ts",
   "workers_dev": false,
   "observability": { "enabled": true },
-  "kv_namespaces": [
-    { "binding": "CONFIG_KV" }
-  ],
   "env": {
     "staging": {
       "name": "<placeholder-project-name>-staging-rest-api",
