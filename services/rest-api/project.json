@@ -28,6 +28,57 @@
     "test": {
       "executor": "nx:run-commands",
       "options": { "command": "npx vitest run", "cwd": "{projectRoot}" }
+    },
+    "db-setup-local": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "psql -h localhost -U $(whoami) -d postgres -tAc \"select 1 from pg_database where datname = 'rest_api_local'\" | grep -q 1 || psql -h localhost -U $(whoami) -d postgres -c 'CREATE DATABASE rest_api_local;'"
+        ],
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-push:local": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["db-setup-local"],
+      "options": {
+        "command": "DATABASE_URL=postgres://$(whoami)@localhost:5432/rest_api_local npx drizzle-kit push",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-generate": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "DATABASE_URL='' npx drizzle-kit generate --name=init",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-migrate": {
+      "executor": "nx:run-commands",
+      "options": { "cwd": "{projectRoot}" },
+      "configurations": {
+        "staging": {
+          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit migrate"
+        },
+        "production": {
+          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate"
+        }
+      }
+    },
+    "seed-local-kv": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx wrangler kv key put config --binding CONFIG_KV --local --path=../../config/files/local.resolved.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["db-push:local", "seed-local-kv"],
+      "options": {
+        "command": "npx wrangler dev",
+        "cwd": "{projectRoot}"
+      }
     }
   }
 }
