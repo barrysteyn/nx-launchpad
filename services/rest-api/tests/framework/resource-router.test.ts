@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { Hono } from 'hono';
 import { defineEntity, text } from '../../src/framework/define-entity';
 import { createResourceRouter } from '../../src/framework/resource-router';
 
@@ -46,16 +47,24 @@ function mockDb() {
 }
 
 describe('createResourceRouter', () => {
-  let app: ReturnType<typeof createResourceRouter>;
+  let app: Hono;
   let db: ReturnType<typeof mockDb>;
 
   beforeEach(() => {
-    app = createResourceRouter(widgets);
     db = mockDb();
+    // Wrap createResourceRouter in a fixture app whose first middleware sets c.var.db.
+    // This mirrors how Task 13's dbMiddleware will populate c.var.db in production.
+    const fixture = new Hono();
+    fixture.use(async (c, next) => {
+      c.set('db', db);
+      await next();
+    });
+    fixture.route('/', createResourceRouter(widgets));
+    app = fixture;
   });
 
   const call = (path: string, init?: RequestInit) =>
-    app.request(path, init, { db } as any);
+    app.request(path, init);
 
   it('POST / creates a row and returns 201', async () => {
     const res = await call('/', {
