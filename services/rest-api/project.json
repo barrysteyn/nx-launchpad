@@ -1,0 +1,33 @@
+{
+  "name": "services/rest-api",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "root": "services/rest-api",
+  "sourceRoot": "services/rest-api/src",
+  "metadata": {
+    "ci": {
+      "profile": "default"
+    }
+  },
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "npx eslint src", "cwd": "{projectRoot}" }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": { "command": "npx prettier --check src", "cwd": "{projectRoot}" }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx tsc --noEmit -p tsconfig.worker.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "npx vitest run", "cwd": "{projectRoot}" }
+    }
+  }
+}

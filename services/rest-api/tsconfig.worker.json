@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "resolveJsonModule": true,
+    "types": ["@cloudflare/workers-types"],
+    "paths": {
+      "libs/utils-node": ["../../libs/utils/node/src/index.ts"],
+      "libs/auth-node": ["../../libs/auth/node/src/index.ts"],
+      "libs/config-loader-node": ["../../libs/config-loader/node/src/cloudflare.ts"]
+    }
+  },
+  "include": ["src"]
+}
