@@ -1,5 +1,5 @@
 {
-  "id": "06df0baf-e9fe-4a46-9147-cd17fe32e114",
+  "id": "57f0cb0b-58bd-4d74-b67b-f2b895e562f0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -37,7 +37,7 @@
         },
         "status": {
           "name": "status",
-          "type": "resources_status_enum",
+          "type": "resource_status",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -74,7 +74,17 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
+  "enums": {
+    "public.resource_status": {
+      "name": "resource_status",
+      "schema": "public",
+      "values": [
+        "DRAFT",
+        "ACTIVE",
+        "ARCHIVED"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

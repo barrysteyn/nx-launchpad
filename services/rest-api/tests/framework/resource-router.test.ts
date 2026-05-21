@@ -99,7 +99,7 @@ const widgetsWithMeta = defineEntity({
   table: 'widgets_with_meta',
   columns: {
     label: text({ notNull: true }),
-    status: pgEnum(['ACTIVE', 'ARCHIVED'])({ notNull: true }),
+    status: pgEnum('widget_status', ['ACTIVE', 'ARCHIVED'])({ notNull: true }),
     extra: jsonb<{ k: string }>({ notNull: true }),
   },
   meta: {
