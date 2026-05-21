@@ -1,3 +1,17 @@
+import {
+  pgTable,
+  text as drizzleText,
+  integer as drizzleInteger,
+  timestamp as drizzleTimestamp,
+  boolean as drizzleBoolean,
+  jsonb as drizzleJsonb,
+  uuid,
+  pgEnum as drizzlePgEnum,
+  index,
+  type PgEnum,
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
 export type ColumnOpts = {
   notNull?: boolean;
   unique?: boolean;
@@ -33,20 +47,6 @@ export function pgEnum<V extends string>(values: readonly V[]) {
   });
 }
 
-import {
-  pgTable,
-  text as drizzleText,
-  integer as drizzleInteger,
-  timestamp as drizzleTimestamp,
-  boolean as drizzleBoolean,
-  jsonb as drizzleJsonb,
-  uuid,
-  pgEnum as drizzlePgEnum,
-  index,
-  type PgEnum,
-} from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
-
 // Spine columns merged into every entity.
 const baseColumns = {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -55,6 +55,7 @@ const baseColumns = {
 };
 
 // Cache pgEnum types so re-declaring the same set of values returns the same enum.
+// Module-level state — per-isolate in Workers, no cross-request sharing.
 const enumCache = new Map<string, PgEnum<[string, ...string[]]>>();
 function resolveEnum(name: string, values: readonly string[]): PgEnum<[string, ...string[]]> {
   const key = `${name}:${values.join('|')}`;
@@ -66,7 +67,7 @@ function resolveEnum(name: string, values: readonly string[]): PgEnum<[string, .
 }
 
 function snakeCase(s: string) {
-  return s.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+  return s.replace(/(?<=[a-z0-9])([A-Z])/g, (_, c) => `_${c}`).toLowerCase();
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,7 +98,7 @@ function buildColumn(entityName: string, fieldName: string, marker: ColumnMarker
       break;
     }
     default:
-      throw new Error(`Unknown column kind: ${(marker as ColumnMarker).kind}`);
+      throw new Error(`Unknown column kind: ${(marker as never as ColumnMarker).kind}`);
   }
   if (marker.opts.notNull) col = col.notNull();
   if (marker.opts.unique) col = col.unique();
