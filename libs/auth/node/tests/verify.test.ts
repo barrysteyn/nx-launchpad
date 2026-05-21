@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeAll } from 'vitest';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { verifyToken, jwtMiddleware } from '../src/verify';
+import { verify } from '../src/verify';
 
 let privateKey: CryptoKey;
 let publicKey: CryptoKey;
@@ -55,5 +56,22 @@ describe('verifyToken', () => {
 
   it('throws when token is missing', async () => {
     await expect(verifyToken('', BASE_URL)).rejects.toThrow();
+  });
+});
+
+describe('verify (dispatcher)', () => {
+  it('routes a JWT-shaped token to verifyToken', async () => {
+    // A JWT has exactly three base64url segments separated by `.`. This is a fake JWT.
+    // The dispatcher should attempt JWT verification (which will fail with a signature
+    // or JWKS error, not a "not implemented" error).
+    await expect(
+      verify('aaa.bbb.ccc', 'https://auth.example.com'),
+    ).rejects.toThrow(/jwks|signature|jwt|invalid/i);
+  });
+
+  it('throws "session tokens not supported yet" for non-JWT-shaped tokens', async () => {
+    await expect(
+      verify('opaque-session-token', 'https://auth.example.com'),
+    ).rejects.toThrow(/session.*not.*supported.*yet/i);
   });
 });

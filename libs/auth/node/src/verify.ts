@@ -31,6 +31,21 @@ export async function verifyToken(
   return payload as AuthPayload;
 }
 
+function looksLikeJwt(token: string): boolean {
+  const parts = token.split('.');
+  return parts.length === 3 && parts.every((p) => p.length > 0);
+}
+
+export async function verify(
+  token: string,
+  authBaseUrl: string,
+): Promise<AuthPayload> {
+  if (looksLikeJwt(token)) {
+    return verifyToken(token, authBaseUrl);
+  }
+  throw new Error('Session tokens are not supported yet — only JWTs are accepted at this time.');
+}
+
 export function jwtMiddleware(authBaseUrl: string): MiddlewareHandler {
   return async (c: Context, next) => {
     const header = c.req.header('Authorization');
