@@ -24,7 +24,7 @@ export type ColumnMarker =
   | { kind: 'timestamp'; opts: ColumnOpts }
   | { kind: 'boolean'; opts: ColumnOpts }
   | { kind: 'jsonb'; opts: ColumnOpts; _t?: unknown }
-  | { kind: 'enum'; opts: ColumnOpts; values: readonly string[] };
+  | { kind: 'enum'; opts: ColumnOpts; values: readonly string[]; drizzle: PgEnum<[string, ...string[]]> };
 
 export const text = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'text', opts });
 export const integer = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'integer', opts });
@@ -36,15 +36,24 @@ export const boolean = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'boolea
 export const jsonb = <T = unknown>(opts: ColumnOpts = {}) =>
   ({ kind: 'jsonb' as const, opts, _t: null as unknown as T });
 
-// pgEnum returns a marker factory so callers can write:
-//   const status = pgEnum(['A', 'B'] as const);
-//   { status: status({ notNull: true }) }
-export function pgEnum<V extends string>(values: readonly V[]) {
-  return (opts: ColumnOpts = {}) => ({
+// pgEnum: eagerly create the drizzle PgEnum (with a stable Postgres type name),
+// then return a callable marker factory. The drizzle enum is exposed on `.drizzle`
+// so consumers can re-export it from their schema module — drizzle-kit walks the
+// module's exports to discover enums for CREATE TYPE.
+//
+// Usage:
+//   const statusEnum = pgEnum('resource_status', ['DRAFT', 'ACTIVE', 'ARCHIVED']);
+//   export const resourceStatus = statusEnum.drizzle;  // <- re-export for drizzle-kit
+//   defineEntity({ columns: { status: statusEnum({ notNull: true }) } })
+export function pgEnum<V extends string>(name: string, values: readonly V[]) {
+  const drizzle = drizzlePgEnum(name, values as [V, ...V[]]) as PgEnum<[V, ...V[]]>;
+  const factory = (opts: ColumnOpts = {}) => ({
     kind: 'enum' as const,
     opts,
     values: values as readonly string[],
+    drizzle: drizzle as unknown as PgEnum<[string, ...string[]]>,
   });
+  return Object.assign(factory, { drizzle });
 }
 
 // Spine columns merged into every entity.
@@ -54,18 +63,6 @@ const baseColumns = {
   modifiedAt: drizzleTimestamp('modified_at').notNull().defaultNow(),
 };
 
-// Cache pgEnum types so re-declaring the same set of values returns the same enum.
-// Module-level state — per-isolate in Workers, no cross-request sharing.
-const enumCache = new Map<string, PgEnum<[string, ...string[]]>>();
-function resolveEnum(name: string, values: readonly string[]): PgEnum<[string, ...string[]]> {
-  const key = `${name}:${values.join('|')}`;
-  const cached = enumCache.get(key);
-  if (cached) return cached;
-  const en = drizzlePgEnum(name, values as [string, ...string[]]);
-  enumCache.set(key, en);
-  return en;
-}
-
 function snakeCase(s: string) {
   return s.replace(/(?<=[a-z0-9])([A-Z])/g, (_, c) => `_${c}`).toLowerCase();
 }
@@ -73,7 +70,7 @@ function snakeCase(s: string) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyColumnBuilder = any;
 
-function buildColumn(entityName: string, fieldName: string, marker: ColumnMarker): AnyColumnBuilder {
+function buildColumn(_entityName: string, fieldName: string, marker: ColumnMarker): AnyColumnBuilder {
   const colName = snakeCase(fieldName);
   let col: AnyColumnBuilder;
   switch (marker.kind) {
@@ -93,8 +90,7 @@ function buildColumn(entityName: string, fieldName: string, marker: ColumnMarker
       col = drizzleJsonb(colName);
       break;
     case 'enum': {
-      const en = resolveEnum(`${entityName}_${snakeCase(fieldName)}_enum`, marker.values);
-      col = en(colName);
+      col = marker.drizzle(colName);
       break;
     }
     default:

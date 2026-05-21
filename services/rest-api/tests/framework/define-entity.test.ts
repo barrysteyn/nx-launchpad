@@ -21,7 +21,7 @@ describe('column factories', () => {
   });
 
   it('pgEnum returns a marker factory carrying the enum values', () => {
-    const status = pgEnum(['A', 'B'] as const);
+    const status = pgEnum('test_status', ['A', 'B'] as const);
     const col = status({ notNull: true });
     expect(col.kind).toBe('enum');
     expect(col.values).toEqual(['A', 'B']);
