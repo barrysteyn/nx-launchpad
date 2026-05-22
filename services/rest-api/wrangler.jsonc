@@ -6,6 +6,23 @@
   "workers_dev": false,
   "observability": { "enabled": true },
   "env": {
+    "local": {
+      "vars": {
+        "ENVIRONMENT": "local",
+        "AUTH_BASE_URL": "https://auth.staging.placeholder-domain"
+      },
+      "kv_namespaces": [
+        { "binding": "CONFIG_KV" }
+      ],
+      // In local mode the HYPERDRIVE binding's `id` is ignored. The real local
+      // connection string comes from the env var
+      //   WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+      // (set in your root `.env`). Keeps per-developer credentials out of this
+      // committed config and matches the pattern used by `services/auth`.
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "local-placeholder" }
+      ]
+    },
     "staging": {
       // Replace `placeholder-project-name` with your real PROJECT_NAME and
       // `placeholder-domain` with your real apex domain after the first deploy.
