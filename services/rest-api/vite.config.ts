@@ -11,6 +11,7 @@ export default defineConfig({
       'libs/config-loader-node': resolve(__dirname, '../../libs/config-loader/node/src/cloudflare.ts'),
       '@framework': resolve(__dirname, 'src/framework'),
       '@schema': resolve(__dirname, 'src/schema'),
+      '@api': resolve(__dirname, 'src/api'),
     },
   },
   test: {

@@ -2,7 +2,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createMiddleware } from 'hono/factory';
 import { buildSchemaRegistry } from './schema-registry';
-import type { AppEnv, Bindings } from '../../types';
+import type { AppEnv, FrameworkBindings } from '../types';
 
 // Build-time: Vite's `import.meta.glob` expands this into an object of every
 // matching module, eagerly imported and inlined into the worker bundle. New
@@ -19,7 +19,7 @@ export type Db = PostgresJsDatabase<typeof schema>;
 
 // Per-request factory — see services/auth/src/worker/db.ts for full rationale
 // on why we must NOT cache the postgres.js client at module scope.
-export const createDb = (env: Bindings) => {
+export const createDb = (env: FrameworkBindings) => {
   const client = postgres(env.HYPERDRIVE.connectionString, {
     prepare: false,
     fetch_types: false,

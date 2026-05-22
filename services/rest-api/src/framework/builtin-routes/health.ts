@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import { dbMiddleware } from '../middleware/db';
-import type { AppEnv } from '../../types';
+import type { AppEnv } from '../types';
 
 // Built-in public health routes — mounted by framework/app.ts at /api/health
 // without auth. /ready and / need DB access (to ping Postgres), so the
