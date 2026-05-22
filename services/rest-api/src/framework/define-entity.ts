@@ -31,10 +31,21 @@ export const integer = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'intege
 export const timestamp = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'timestamp', opts });
 export const boolean = (opts: ColumnOpts = {}): ColumnMarker => ({ kind: 'boolean', opts });
 
-// jsonb is generic so callers can attach a TS shape: jsonb<{a: number}>({notNull:true}).
-// The shape lives only at the type level (phantom `_t`); at runtime it's just a marker.
+// JSONB is a document store at heart — Postgres only enforces that *some* JSON
+// is in the column, not which keys are present. To match that reality we wrap
+// any user-supplied shape `T` in `DeepPartial<T>`: every field at every depth
+// becomes optional at the TypeScript level. Callers write their JSONB type with
+// natural `key: type` syntax (no `?:` punctuation to remember) and the type
+// system stays honest about what's actually in storage. When a field is truly
+// required, that's the signal to promote it to a spine column.
+export type DeepPartial<T> = T extends object
+  ? T extends Array<infer U>
+    ? Array<DeepPartial<U>>
+    : { [K in keyof T]?: DeepPartial<T[K]> }
+  : T;
+
 export const jsonb = <T = unknown>(opts: ColumnOpts = {}) =>
-  ({ kind: 'jsonb' as const, opts, _t: null as unknown as T });
+  ({ kind: 'jsonb' as const, opts, _t: null as unknown as DeepPartial<T> });
 
 // pgEnum: eagerly create the drizzle PgEnum (with a stable Postgres type name),
 // then return a callable marker factory. The drizzle enum is exposed on `.drizzle`
