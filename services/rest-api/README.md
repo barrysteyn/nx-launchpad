@@ -55,6 +55,119 @@ Use the Claude Code skill — it handles every step interactively:
 
 ---
 
+## Neon API keys: org-wide vs project-scoped
+
+Neon migrated personal accounts to organization accounts during 2024–25, and the API now distinguishes between two flavours of key. This matters because Terraform uses your `NEON_API_KEY` to provision the Postgres project — one flavour works on its own, the other needs an extra hint.
+
+| Key flavour | Where you mint it | `NEON_ORG_ID` required? |
+|---|---|---|
+| **Organization-wide** | `console.neon.tech/app/settings/api-keys` after your account has an org, OR Org switcher → org → Settings → API Keys | No — the key carries the org context, Neon resolves it server-side |
+| **Project-scoped** | Inside a specific Neon project → Settings → API Keys | **Yes** — without `NEON_ORG_ID`, `terraform apply` fails with HTTP 400 *"org_id is required"* |
+| **Legacy personal** | Pre-migration account that was never converted | No — grandfathered for now, but Neon may tighten this further |
+
+### What to do
+
+- **For most users**: mint an organization-wide key at `console.neon.tech/app/settings/api-keys`. Leave `NEON_ORG_ID` unset in `.env`. Both `services/auth` and `services/rest-api` deploys will work with just `NEON_API_KEY`.
+- **If you accidentally minted a project-scoped key** (or you only have one and don't want to remint): add `NEON_ORG_ID=org-<…>` to your root `.env`. The Terraform module reads it as an optional input — when set, it's passed to `neon_project`; when unset, it's omitted entirely. Existing setups using org-wide keys are unaffected.
+- **If `tf-apply` errors with *"org_id is required"***: that's the signal. Add `NEON_ORG_ID` and re-run.
+
+### Finding your `org_id`
+
+Neon Console → org switcher (top-left) → **Settings → General information**. The id is shown as `org-<adjective>-<noun>-<digits>` (e.g. `org-restless-silence-12345`). Once selected, the URL also contains it: `console.neon.tech/app/orgs/<id>/settings/general`.
+
+Both `/setup-auth-service` and `/setup-rest-api-service` skills prompt for this lazily — they skip the prompt if `.env` already has it from a previous run.
+
+---
+
+## Adding a new entity — end to end
+
+This is the recipe for exposing a new resource over HTTP — say, `customers`. You create two files, run one command, and the framework handles the rest (schema registry, route mounting, validation, metadata, deploy migrations).
+
+### 1. Define the schema
+
+Create `src/schema/customers.ts`:
+
+```ts
+import { defineEntity, text, jsonb, pgEnum } from '@framework/define-entity';
+
+const tier = pgEnum('customer_tier', ['FREE', 'PRO', 'ENTERPRISE']);
+export const customerTierEnum = tier.drizzle;  // required so drizzle-kit emits CREATE TYPE
+
+export default defineEntity({
+  table: 'customers',
+  columns: {
+    email: text({ notNull: true, unique: true }),
+    name:  text(),
+    tier:  tier({ notNull: true, default: 'FREE' }),
+    data:  jsonb<{ companySize: number; notes: string }>(),
+  },
+});
+```
+
+No barrel file, no registration step — every file under `src/schema/*.ts` is auto-discovered at build time. See [Defining a schema](#defining-a-schema) for the full DSL.
+
+### 2. Expose the API
+
+Create `src/api/customers.ts`:
+
+```ts
+import { createResourceRouter } from '@framework/resource-router';
+import customers from '@schema/customers';
+
+export default createResourceRouter(customers);
+```
+
+This mounts at `/api/customers` with the full CRUD set plus `/metadata`. See [Generating CRUD from a schema](#generating-crud-from-a-schema) and [Per-file `routeConfig`](#per-file-routeconfig) if you need to restrict methods, mark it public, or add custom actions alongside.
+
+### 3. Generate the migration
+
+```bash
+npx nx run services/rest-api:db-generate
+```
+
+Writes `migrations/000X_<name>.sql` containing the `CREATE TABLE` + `CREATE TYPE` DDL. Review it, then commit the SQL file alongside `customers.ts` and `customers.ts` (the route and schema files).
+
+### 4. Try it locally
+
+```bash
+npx nx run services/rest-api:serve
+```
+
+`serve` re-syncs the local Postgres schema (via `db-push-local`) on every start, so your new table is ready immediately. Hit:
+
+```bash
+curl http://localhost:5173/api/customers/metadata
+curl -X POST http://localhost:5173/api/customers \
+  -H 'content-type: application/json' \
+  -d '{"email":"alice@example.com","tier":"PRO"}'
+```
+
+No restart needed for schema-only iterations — re-run `serve` and the changes pick up.
+
+### 5. Ship it
+
+Once the migration SQL is committed:
+
+```bash
+npx nx run services/rest-api:deploy:staging
+```
+
+The deploy chain runs `terraform apply` → `drizzle-kit migrate` (applies any new migration files against the staging Neon DB) → `wrangler deploy`. Same shape for `:production`.
+
+### Common variations
+
+| You want… | How |
+|---|---|
+| Read-only API | Add `export const routeConfig: RouteConfig = { defaultCRUD: ['list', 'read'] }` to the route file |
+| Public route (no JWT) | `routeConfig: { public: true }` |
+| Custom action alongside CRUD | `const router = createResourceRouter(customers); router.post('/:id/upgrade', …); export default router;` |
+| Nested sub-routes (e.g. `/api/customers/contracts`) | Switch to a folder: `src/api/customers/index.ts` + `src/api/customers/contracts.ts` |
+| Helpers shared between route files | Prefix with `_`: `src/api/_helpers.ts` (not mounted) |
+| Per-field metadata for client forms | `meta: { name: { label: 'Full Name', sortable: true } }` on `defineEntity` |
+| Per-JSONB-key metadata | `meta.data.fields = { companySize: { label: 'Company size', type: 'number' } }` — see [Annotating JSONB sub-fields](#annotating-jsonb-sub-fields) |
+
+---
+
 ## Adding a route
 
 Drop a `.ts` file under `src/api/`. Its default export must be a Hono sub-app. The file path becomes the mount path.
