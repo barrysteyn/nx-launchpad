@@ -29,7 +29,7 @@
       "executor": "nx:run-commands",
       "options": { "command": "npx vitest run", "cwd": "{projectRoot}" }
     },
-    "db-setup:local": {
+    "db-setup-local": {
       "executor": "nx:run-commands",
       "options": {
         "commands": [
@@ -38,17 +38,17 @@
         "cwd": "{projectRoot}"
       }
     },
-    "db-push:local": {
+    "db-push-local": {
       "executor": "nx:run-commands",
-      "dependsOn": ["db-setup:local"],
+      "dependsOn": ["db-setup-local"],
       "options": {
         "command": "DATABASE_URL=postgres://$(whoami)@localhost:5432/rest_api_local npx drizzle-kit push",
         "cwd": "{projectRoot}"
       }
     },
-    "db-studio:local": {
+    "db-studio": {
       "executor": "nx:run-commands",
-      "dependsOn": ["db-setup:local"],
+      "dependsOn": ["db-setup-local"],
       "options": {
         "command": "DATABASE_URL=postgres://$(whoami)@localhost:5432/rest_api_local npx drizzle-kit studio",
         "cwd": "{projectRoot}"
@@ -59,18 +59,6 @@
       "options": {
         "command": "DATABASE_URL='' npx drizzle-kit generate --name=init",
         "cwd": "{projectRoot}"
-      }
-    },
-    "db-migrate": {
-      "executor": "nx:run-commands",
-      "options": { "cwd": "{projectRoot}" },
-      "configurations": {
-        "staging": {
-          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit migrate"
-        },
-        "production": {
-          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate"
-        }
       }
     },
     "seed-local-kv": {
@@ -85,7 +73,7 @@
     },
     "serve": {
       "executor": "nx:run-commands",
-      "dependsOn": ["db-push:local", "seed-local-kv"],
+      "dependsOn": ["db-push-local", "seed-local-kv"],
       "options": {
         "command": "CLOUDFLARE_ENV=local npx vite",
         "cwd": "{projectRoot}"
