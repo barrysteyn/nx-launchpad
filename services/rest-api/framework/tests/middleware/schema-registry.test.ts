@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSchemaRegistry } from '../../../src/framework/middleware/schema-registry';
+import { buildSchemaRegistry } from '@framework/middleware/schema-registry';
 
 const NAME = Symbol.for('drizzle:Name');
 

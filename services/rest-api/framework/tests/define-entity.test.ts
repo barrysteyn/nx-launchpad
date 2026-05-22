@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { text, jsonb, integer, timestamp, boolean, pgEnum, defineEntity } from '../../src/framework/define-entity';
+import { text, jsonb, integer, timestamp, boolean, pgEnum, defineEntity } from '@framework/define-entity';
 
 describe('column factories', () => {
   it('text() returns a marker with kind="text"', () => {

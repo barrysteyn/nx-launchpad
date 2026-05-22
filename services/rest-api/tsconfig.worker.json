@@ -21,10 +21,11 @@
       "libs/utils-node": ["../../libs/utils/node/src/index.ts"],
       "libs/auth-node": ["../../libs/auth/node/src/index.ts"],
       "libs/config-loader-node": ["../../libs/config-loader/node/src/cloudflare.ts"],
-      "@framework/*": ["./src/framework/*"],
+      "@framework/*": ["./framework/*"],
       "@schema/*": ["./src/schema/*"],
       "@api/*": ["./src/api/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "framework"],
+  "exclude": ["**/tests/**", "**/*.test.ts"]
 }

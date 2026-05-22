@@ -4,5 +4,5 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": ["@cloudflare/workers-types", "vitest/globals"]
   },
-  "include": ["src", "tests"]
+  "include": ["src", "framework"]
 }

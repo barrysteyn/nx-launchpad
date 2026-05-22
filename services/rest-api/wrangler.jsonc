@@ -2,7 +2,7 @@
   "name": "rest-api",
   "compatibility_date": "2025-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "src/framework/app.ts",
+  "main": "framework/app.ts",
   "workers_dev": false,
   "observability": { "enabled": true },
   "env": {
