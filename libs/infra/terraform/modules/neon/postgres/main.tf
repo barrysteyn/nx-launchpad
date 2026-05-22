@@ -11,6 +11,7 @@ locals {
 
 resource "neon_project" "this" {
   name                      = "${var.project_name}-${var.environment}-${var.app_name}"
+  org_id                    = var.neon_org_id
   region_id                 = var.region_id
   pg_version                = var.pg_version
   history_retention_seconds = 21600 # 6h — fits Neon Free plan cap (24h is paid-plan only)

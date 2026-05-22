@@ -30,6 +30,22 @@ done
 
 If any are missing, tell the user exactly which one and halt. Do not proceed.
 
+### Collect `NEON_ORG_ID` (lazy — only required for project-scoped keys)
+
+`NEON_ORG_ID` is **optional**. It's only needed when `NEON_API_KEY` is project-scoped (Neon's API rejects `POST /projects` with HTTP 400 "org_id is required" in that case). Keys minted at the canonical URL in the next sub-step are organization-wide and don't need it. Skip if `/setup-auth-service` already ran on this fork — that skill collects the same value.
+
+```bash
+grep '^NEON_ORG_ID=' .env | grep -qvE '^NEON_ORG_ID=$|org-restless-silence-12345' && echo "already set, skipping" || echo "needs paste or skip"
+```
+
+If already set, print "NEON_ORG_ID already set in .env — skipping" and proceed. Otherwise, ask:
+
+> "Do you have a `NEON_ORG_ID`? Most users mint organization-wide keys and DO NOT need this. Skip unless `tf-apply` later errors with `org_id is required`.
+>
+> Press Enter to skip, or paste your org id (format `org-<adjective>-<noun>-<digits>`, found at Neon Console → org switcher → Settings → General information)."
+
+If they paste a value, append/replace in `.env` and mirror to GitHub Actions secrets — same pattern as `NEON_API_KEY` below. If they skip, proceed.
+
 ### Collect `NEON_API_KEY` (lazy — only at rest-api setup time)
 
 The rest-api uses Neon Postgres, the same provider as the auth service. If `/setup-auth-service` has already run on this fork, this key is already in `.env` and synced to GitHub Actions — this check will be a no-op.

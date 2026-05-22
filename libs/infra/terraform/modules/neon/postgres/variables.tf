@@ -3,6 +3,17 @@ variable "project_name" {
   type        = string
 }
 
+variable "neon_org_id" {
+  description = <<-EOT
+    Neon organization id (e.g. `org-restless-silence-12345`). Required if `NEON_API_KEY`
+    is project-scoped — Neon's API returns HTTP 400 'org_id is required' on project
+    creation in that case. Leave null when the key is organization-wide; the provider
+    treats null as omitted so behaviour matches pre-`org_id` setups.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "app_name" {
   description = "Application name (e.g. 'auth')"
   type        = string
