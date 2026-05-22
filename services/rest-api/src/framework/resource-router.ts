@@ -6,6 +6,14 @@ import type { PgTable } from 'drizzle-orm/pg-core';
 
 type EntityWithMeta = PgTable & { __meta: Record<string, Record<string, unknown>> };
 
+// Structural type for the parts of a Drizzle column we read when deriving metadata.
+// Drizzle's `Column` is heavily generic; this captures just what we need.
+type IntrospectedColumn = {
+  columnType?: string;
+  notNull?: boolean;
+  enumValues?: readonly string[];
+};
+
 type FieldMeta = {
   label: string;
   type: 'text' | 'number' | 'boolean' | 'timestamp' | 'enum' | 'jsonb' | 'uuid';
@@ -22,7 +30,7 @@ function humanize(name: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).trim();
 }
 
-function drizzleColumnType(col: any): FieldMeta['type'] {
+function drizzleColumnType(col: IntrospectedColumn): FieldMeta['type'] {
   const ct: string = col.columnType ?? '';
   if (/UUID/i.test(ct)) return 'uuid';
   if (/Jsonb/i.test(ct)) return 'jsonb';
@@ -39,7 +47,7 @@ function deriveMetadata(entity: EntityWithMeta) {
   const fields: Record<string, FieldMeta> = {};
 
   for (const [fieldName, col] of Object.entries(columns)) {
-    const c = col as any;
+    const c = col as IntrospectedColumn;
     const type = drizzleColumnType(c);
     const base: FieldMeta = {
       label: humanize(fieldName),
@@ -47,7 +55,7 @@ function deriveMetadata(entity: EntityWithMeta) {
       required: c.notNull === true,
     };
     if (type === 'enum') {
-      base.enumValues = c.enumValues ?? [];
+      base.enumValues = [...(c.enumValues ?? [])];
     }
     fields[fieldName] = { ...base, ...(overrides[fieldName] ?? {}) } as FieldMeta;
   }
@@ -58,7 +66,12 @@ function deriveMetadata(entity: EntityWithMeta) {
   };
 }
 
+// Loose `db` type inside the generic framework: Drizzle's precise `PostgresJsDatabase<TSchema>`
+// types reject inserts/updates from generic `T extends PgTable` because the deep insert-shape
+// inference can't satisfy the narrow type. Production handlers see the precise `Db` from
+// `types.ts` via `AppEnv`; this router operates on any drizzle-compatible client.
 type RouterEnv = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see comment above
   Variables: { db: any };
 };
 
@@ -80,9 +93,16 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
 
   app.get('/metadata', (c) => c.json(deriveMetadata(entity)));
 
+  // Drizzle's public `PgTable` base type doesn't expose user-defined columns
+  // or the internal name Symbol, so the dynamic accesses below must escape
+  // the type system. Each `as any` is bounded to a single Drizzle-internal
+  // read — the rest of the handler stays typed.
   app.get('/:id', async (c) => {
     const id = c.req.param('id');
-    const row = await c.var.db.query[(entity as any)[Symbol.for('drizzle:Name')]].findFirst({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle internal: Symbol-keyed table name + dynamic relational query accessor
+    const tableName = (entity as any)[Symbol.for('drizzle:Name')] as string;
+    const row = await c.var.db.query[tableName as keyof typeof c.var.db.query].findFirst({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle callback exposes user columns dynamically; no narrow type at the generic call site
       where: (t: any) => eq(t.id, id),
     });
     if (!row) return c.json({ error: 'Not found' }, 404);
@@ -95,6 +115,7 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
     const [row] = await c.var.db
       .update(entity)
       .set(input)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user-defined column not visible through PgTable's generic base
       .where(eq((entity as any).id, id))
       .returning();
     if (!row) return c.json({ error: 'Not found' }, 404);
@@ -103,6 +124,7 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
 
   app.delete('/:id', async (c) => {
     const id = c.req.param('id');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user-defined column not visible through PgTable's generic base
     const [row] = await c.var.db.delete(entity).where(eq((entity as any).id, id)).returning();
     if (!row) return c.json({ error: 'Not found' }, 404);
     return c.body(null, 204);

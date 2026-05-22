@@ -1,5 +1,6 @@
 import type { Hyperdrive } from '@cloudflare/workers-types';
 import type { AuthPayload } from 'libs/auth-node';
+import type { Db } from './middleware/db';
 
 export type Bindings = {
   HYPERDRIVE: Hyperdrive;
@@ -11,7 +12,7 @@ export type Bindings = {
 
 export type Variables = {
   user: AuthPayload;
-  db: any;
+  db: Db;
   config: Record<string, unknown>;
 };
 
