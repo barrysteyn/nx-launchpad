@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { sql } from 'drizzle-orm';
-import { authMiddleware } from './middleware/auth';
-import { dbMiddleware } from './middleware/db';
-import { configMiddleware } from './middleware/config';
+import { authMiddleware } from './framework/middleware/auth';
+import { dbMiddleware } from './framework/middleware/db';
+import { configMiddleware } from './framework/middleware/config';
 import resources from './api/resources';
 import { apiDiscoveryRoutes } from './api/api-discovery';
 import type { AppEnv } from './types';
