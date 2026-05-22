@@ -1,8 +1,19 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createMiddleware } from 'hono/factory';
-import * as schema from '../../schema';
+import { buildSchemaRegistry } from './schema-registry';
 import type { AppEnv, Bindings } from '../../types';
+
+// Build-time: Vite's `import.meta.glob` expands this into an object of every
+// matching module, eagerly imported and inlined into the worker bundle. New
+// file under `src/schema/`? Auto-registered — no edits needed here.
+// `buildSchemaRegistry` then flattens those modules into the `{ name: table }`
+// shape Drizzle's runtime expects so `db.query.<name>` works.
+const schemaModules = import.meta.glob<Record<string, unknown>>(
+  '../../schema/*.ts',
+  { eager: true },
+);
+const schema = buildSchemaRegistry(schemaModules);
 
 export type Db = PostgresJsDatabase<typeof schema>;
 

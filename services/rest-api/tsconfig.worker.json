@@ -16,7 +16,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "resolveJsonModule": true,
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "vite/client"],
     "paths": {
       "libs/utils-node": ["../../libs/utils/node/src/index.ts"],
       "libs/auth-node": ["../../libs/auth/node/src/index.ts"],
