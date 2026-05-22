@@ -1,8 +1,10 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createMiddleware } from 'hono/factory';
 import * as schema from '../schema';
 import type { AppEnv, Bindings } from '../types';
+
+export type Db = PostgresJsDatabase<typeof schema>;
 
 // Per-request factory — see services/auth/src/worker/db.ts for full rationale
 // on why we must NOT cache the postgres.js client at module scope.
@@ -13,7 +15,7 @@ export const createDb = (env: Bindings) => {
     max: 1,
     onnotice: () => {},
   });
-  const db = drizzle(client, { schema });
+  const db: Db = drizzle(client, { schema });
   return { client, db };
 };
 
