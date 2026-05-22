@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { jwtMiddleware } from 'libs/auth-node';
 import { sql } from 'drizzle-orm';
+import { authMiddleware } from './middleware/auth';
 import { dbMiddleware } from './middleware/db';
 import { configMiddleware } from './middleware/config';
 import resources from './api/resources';
@@ -37,9 +37,9 @@ health.get('/', async (c) => {
 });
 app.route('/api/health', health);
 
-// Authed group — JWT required.
+// Authed group — JWT required (bypassed with a stub user in ENVIRONMENT=local).
 const authed = new Hono<AppEnv>();
-authed.use(jwtMiddleware((c) => c.env.AUTH_BASE_URL));
+authed.use(authMiddleware);
 authed.use(configMiddleware);
 authed.use(dbMiddleware);
 
