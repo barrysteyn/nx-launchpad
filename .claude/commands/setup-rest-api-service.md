@@ -116,16 +116,18 @@ If the apply fails with a Cloudflare permissions error, the API token is missing
 
 `services/rest-api/wrangler.jsonc` ships with four placeholder forms that this step replaces:
 
-| Placeholder | Replaced with | Scope |
-|---|---|---|
-| `placeholder-project-name` | `$PROJECT_NAME` | Global — same in both env blocks |
-| `placeholder-domain` | `$URL` | Global — same in both env blocks |
-| `0000000000000000000000000000000000` (KV `id`) | `${PROJECT_NAME}-<env>-config` namespace ID | Per-env — both blocks filled eagerly so a later setup of the other env is a no-op |
-| `0000000000000000000000000000000000` (Hyperdrive `id`) | `hyperdrive_id` from Terraform output | Per-env — only the env being set up is touched |
+| Placeholder | Where it appears | Replaced with | Scope |
+|---|---|---|---|
+| `placeholder-project-name` | `env.<env>.name` | `$PROJECT_NAME` | Global — same in both env blocks |
+| `placeholder-domain` | `env.<env>.vars.AUTH_BASE_URL` **and** `env.<env>.route.pattern` (`rest-api.staging.placeholder-domain` / `rest-api.placeholder-domain`) | `$URL` | Global — same in both env blocks |
+| `0000000000000000000000000000000000` (KV `id`) | `env.<env>.kv_namespaces[].id` | `${PROJECT_NAME}-<env>-config` namespace ID | Per-env — both blocks filled eagerly so a later setup of the other env is a no-op |
+| `0000000000000000000000000000000000` (Hyperdrive `id`) | `env.<env>.hyperdrive[].id` | `hyperdrive_id` from Terraform output | Per-env — only the env being set up is touched |
+
+The `env.<env>.route.pattern` block exists so `wrangler deploy` has a target — without it, the worker deploys with "No deploy targets" and is unreachable (top-level `workers_dev: false` disables the default `*.workers.dev` URL). It mirrors the pattern used by `services/auth/wrangler.jsonc`.
 
 ### 4.1 — Replace global string placeholders
 
-Both `placeholder-project-name` and `placeholder-domain` are identical strings in both env blocks, so `sed -i` with the `g` flag is safe and re-run-idempotent (no-op once gone).
+Both `placeholder-project-name` and `placeholder-domain` are identical strings in both env blocks (and within each block `placeholder-domain` appears in both `AUTH_BASE_URL` and `route.pattern`), so `sed -i` with the `g` flag is safe across all occurrences and re-run-idempotent (no-op once gone).
 
 ```bash
 URL=$(grep '^URL=' .env | cut -d= -f2- | tr -d '\r')
