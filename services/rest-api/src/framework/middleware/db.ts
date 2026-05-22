@@ -1,8 +1,8 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { createMiddleware } from 'hono/factory';
-import * as schema from '../schema';
-import type { AppEnv, Bindings } from '../types';
+import * as schema from '../../schema';
+import type { AppEnv, Bindings } from '../../types';
 
 export type Db = PostgresJsDatabase<typeof schema>;
 

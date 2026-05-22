@@ -1,6 +1,6 @@
 import { createMiddleware } from 'hono/factory';
 import { jwtMiddleware, type AuthPayload } from 'libs/auth-node';
-import type { AppEnv } from '../types';
+import type { AppEnv } from '../../types';
 
 // In local mode we bypass JWT verification and inject a stub user so
 // handlers reading `c.var.user` still work. Per-request `console.warn`

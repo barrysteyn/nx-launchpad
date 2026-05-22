@@ -1,6 +1,6 @@
 import type { Hyperdrive } from '@cloudflare/workers-types';
 import type { AuthPayload } from 'libs/auth-node';
-import type { Db } from './middleware/db';
+import type { Db } from './framework/middleware/db';
 
 export type Bindings = {
   HYPERDRIVE: Hyperdrive;
