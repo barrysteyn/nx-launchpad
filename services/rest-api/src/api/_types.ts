@@ -12,6 +12,7 @@ export type Bindings = FrameworkBindings & {
 };
 
 // === The concrete AppEnv user route handlers see ===
-// User route files annotate `Hono<AppEnv>` from `@api/types` to get full
+// User route files annotate `Hono<AppEnv>` from `@api/_types` to get full
 // type-safety on both service-specific bindings AND framework-set variables.
+// The underscore prefix marks this as a non-route file — auto-mount skips it.
 export type AppEnv = FrameworkAppEnv<Bindings>;
