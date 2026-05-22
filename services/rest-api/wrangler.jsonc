@@ -37,7 +37,16 @@
       ],
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
-      ]
+      ],
+      // Custom domain — `placeholder-domain` is substituted with $URL by
+      // `/setup-rest-api-service` at deploy time. Without this block,
+      // `wrangler deploy` reports "No deploy targets" and the worker is
+      // unreachable (top-level `workers_dev: false` disables the default
+      // *.workers.dev URL).
+      "route": {
+        "pattern": "rest-api.staging.placeholder-domain",
+        "custom_domain": true
+      }
     },
     "production": {
       "name": "placeholder-project-name-production-rest-api",
@@ -50,7 +59,11 @@
       ],
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
-      ]
+      ],
+      "route": {
+        "pattern": "rest-api.placeholder-domain",
+        "custom_domain": true
+      }
     }
   }
 }
