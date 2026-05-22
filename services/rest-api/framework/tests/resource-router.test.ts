@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Hono } from 'hono';
-import { defineEntity, text, jsonb, pgEnum } from '../../src/framework/define-entity';
-import { createResourceRouter } from '../../src/framework/resource-router';
+import { defineEntity, text, jsonb, pgEnum } from '@framework/define-entity';
+import { createResourceRouter } from '@framework/resource-router';
 
 const widgets = defineEntity({
   table: 'widgets',

@@ -20,7 +20,7 @@ import type { AppEnv } from './types';
 const userModules = import.meta.glob<{
   default?: Hono<AppEnv>;
   routeConfig?: RouteConfig;
-}>('../api/**/*.ts', { eager: true });
+}>('../src/api/**/*.ts', { eager: true });
 
 // === Composition ===
 

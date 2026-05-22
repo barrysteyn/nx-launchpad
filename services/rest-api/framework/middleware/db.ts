@@ -10,7 +10,7 @@ import type { AppEnv, FrameworkBindings } from '../types';
 // `buildSchemaRegistry` then flattens those modules into the `{ name: table }`
 // shape Drizzle's runtime expects so `db.query.<name>` works.
 const schemaModules = import.meta.glob<Record<string, unknown>>(
-  '../../schema/*.ts',
+  '../../src/schema/*.ts',
   { eager: true },
 );
 const schema = buildSchemaRegistry(schemaModules);
