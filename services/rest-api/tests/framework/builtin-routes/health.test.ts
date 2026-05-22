@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import health from '../../src/api/health';
+import health from '@framework/builtin-routes/health';
 
 describe('health endpoints', () => {
   it('GET /live returns 200 without DB', async () => {

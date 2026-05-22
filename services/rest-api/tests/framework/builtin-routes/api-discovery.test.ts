@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { apiDiscoveryRoutes } from '../../src/api/api-discovery';
+import { apiDiscoveryRoutes } from '@framework/builtin-routes/api-discovery';
 
 describe('api-discovery', () => {
   it('GET /endpoints returns the route table of the passed-in app', async () => {
