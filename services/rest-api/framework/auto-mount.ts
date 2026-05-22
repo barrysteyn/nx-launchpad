@@ -99,7 +99,18 @@ export function mountUserRoutes<E extends Env>(
     );
   }
 
-  for (const [globKey, mountPath] of Object.entries(mounts)) {
+  // Hono matches routes in registration order: if `/orgs/:id` is registered
+  // before `/orgs/members`, the param route swallows the literal. Sort so
+  // deeper / more-specific mount paths register first, with alphabetical
+  // tie-break for determinism.
+  const ordered = Object.entries(mounts).sort(([, a], [, b]) => {
+    const da = a.split('/').length;
+    const db = b.split('/').length;
+    if (da !== db) return db - da;
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+
+  for (const [globKey, mountPath] of ordered) {
     const mod = modules[globKey];
     if (!mod.default) continue;
     const cfg = mod.routeConfig ?? {};

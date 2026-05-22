@@ -277,4 +277,78 @@ describe('mountUserRoutes', () => {
     expect(pathsOf(publicGroup)).toEqual([]);
     expect(pathsOf(authed)).toEqual([]);
   });
+
+  // Regression: Hono matches routes by registration order, so a parent
+  // resource with GET /:id registered before a nested literal route at
+  // /<parent>/<child> will swallow requests for the child. The framework
+  // must mount more-specific paths first so the literal wins.
+  describe('route precedence (nested literal vs parent :id)', () => {
+    function parentRouter(name: string) {
+      const app = new Hono();
+      app.get('/:id', (c) =>
+        c.json({ hit: `${name} /:id`, id: c.req.param('id') }),
+      );
+      return app;
+    }
+    function nestedRouter(name: string) {
+      const app = new Hono();
+      app.get('/', (c) => c.json({ hit: `${name} /` }));
+      return app;
+    }
+
+    it('routes GET /orgs/members to the nested module, not parent /:id', async () => {
+      const publicGroup = new Hono();
+      const authed = new Hono();
+
+      // Note: dictionary order has `index` (parent) before `members` (nested).
+      // The framework must reorder so the literal nested route registers first.
+      mountUserRoutes(
+        {
+          '../src/api/orgs/index.ts':   { default: parentRouter('orgs') },
+          '../src/api/orgs/members.ts': { default: nestedRouter('members') },
+        },
+        { public: publicGroup, authed },
+      );
+
+      const res = await authed.request('/orgs/members');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ hit: 'members /' });
+    });
+
+    it('still routes GET /orgs/<uuid> to the parent /:id handler', async () => {
+      const publicGroup = new Hono();
+      const authed = new Hono();
+
+      mountUserRoutes(
+        {
+          '../src/api/orgs/index.ts':   { default: parentRouter('orgs') },
+          '../src/api/orgs/members.ts': { default: nestedRouter('members') },
+        },
+        { public: publicGroup, authed },
+      );
+
+      const res = await authed.request('/orgs/abc-123');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ hit: 'orgs /:id', id: 'abc-123' });
+    });
+
+    it('works at multiple nesting depths (deepest mounts first)', async () => {
+      const publicGroup = new Hono();
+      const authed = new Hono();
+
+      mountUserRoutes(
+        {
+          '../src/api/orgs/index.ts':                  { default: parentRouter('orgs') },
+          '../src/api/orgs/members.ts':                { default: parentRouter('members') },
+          '../src/api/orgs/members/permissions.ts':    { default: nestedRouter('permissions') },
+        },
+        { public: publicGroup, authed },
+      );
+
+      // Deepest literal: /orgs/members/permissions must beat /orgs/members/:id
+      const res = await authed.request('/orgs/members/permissions');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ hit: 'permissions /' });
+    });
+  });
 });
