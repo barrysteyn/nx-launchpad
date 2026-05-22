@@ -22,7 +22,7 @@ variable "region_id" {
 variable "pg_version" {
   description = "Postgres major version"
   type        = number
-  default     = 17
+  default     = 18
 }
 
 variable "min_cu" {
