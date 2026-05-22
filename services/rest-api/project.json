@@ -46,6 +46,14 @@
         "cwd": "{projectRoot}"
       }
     },
+    "db-studio:local": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["db-setup:local"],
+      "options": {
+        "command": "DATABASE_URL=postgres://$(whoami)@localhost:5432/rest_api_local npx drizzle-kit studio",
+        "cwd": "{projectRoot}"
+      }
+    },
     "db-generate": {
       "executor": "nx:run-commands",
       "options": {
