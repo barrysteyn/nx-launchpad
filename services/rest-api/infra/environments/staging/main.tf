@@ -12,6 +12,7 @@ module "services" {
   project_name          = var.project_name
   environment           = var.environment
   cloudflare_account_id = var.cloudflare_account_id
+  neon_org_id           = var.neon_org_id
 }
 
 output "hyperdrive_id" {

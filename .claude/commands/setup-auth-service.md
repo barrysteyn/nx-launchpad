@@ -15,6 +15,46 @@ Verify the following are present in the root `.env` file:
 
 If any are missing or still placeholder values, tell the user what to fill in and stop. Do not proceed until all are set.
 
+### Collect `NEON_ORG_ID` (lazy — only required for project-scoped keys)
+
+`NEON_ORG_ID` is **optional**. It's only needed when `NEON_API_KEY` is project-scoped (Neon's API rejects `POST /projects` with HTTP 400 "org_id is required" in that case). Keys minted at the canonical URL below are organization-wide and don't need it.
+
+Check whether `.env` already has a real `NEON_ORG_ID`:
+
+```bash
+grep '^NEON_ORG_ID=' .env | grep -qvE '^NEON_ORG_ID=$|org-restless-silence-12345' && echo "already set, skipping" || echo "needs paste or skip"
+```
+
+If already set, print "NEON_ORG_ID already set in .env — skipping" and proceed. Otherwise, **ask the user**:
+
+> "Do you have a `NEON_ORG_ID`? Most users mint organization-wide keys at the URL below and DO NOT need this. Skip unless `tf-apply` later errors with `org_id is required`.
+>
+> Press Enter to skip, or paste your org id (format `org-<adjective>-<noun>-<digits>`, found at Neon Console → org switcher → Settings → General information)."
+
+If they skip, proceed without `NEON_ORG_ID`. If they paste a value, append/replace it in `.env`:
+
+```bash
+if grep -q '^NEON_ORG_ID=' .env; then
+  sed -i.bak "s|^NEON_ORG_ID=.*|NEON_ORG_ID=<pasted-value>|" .env && rm .env.bak
+else
+  echo "NEON_ORG_ID=<pasted-value>" >> .env
+fi
+```
+
+Mirror to GitHub Actions secrets so CI can use it. Skip the push if absent locally:
+
+```bash
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+ORG_ID=$(grep '^NEON_ORG_ID=' .env | cut -d= -f2-)
+if [ -n "$ORG_ID" ]; then
+  if gh api "/repos/$REPO/actions/secrets/NEON_ORG_ID" --silent 2>/dev/null; then
+    echo "NEON_ORG_ID already set in GitHub Actions secrets — skipping push."
+  else
+    gh secret set NEON_ORG_ID -R "$REPO" --body "$ORG_ID"
+  fi
+fi
+```
+
 ### Collect `NEON_API_KEY` (lazy — only at auth setup time)
 
 Check whether `.env` contains a real `NEON_API_KEY`:

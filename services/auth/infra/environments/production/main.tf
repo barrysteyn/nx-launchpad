@@ -12,6 +12,7 @@ module "services" {
   project_name            = var.project_name
   environment             = var.environment
   cloudflare_account_id   = var.cloudflare_account_id
+  neon_org_id             = var.neon_org_id
   min_cu                  = 0.5
   max_cu                  = 2.0
   suspend_timeout_seconds = 300

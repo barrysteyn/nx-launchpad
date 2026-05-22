@@ -4,6 +4,7 @@ module "postgres" {
   app_name                = "auth"
   environment             = var.environment
   region_id               = var.neon_region_id
+  neon_org_id             = var.neon_org_id
   min_cu                  = var.min_cu
   max_cu                  = var.max_cu
   suspend_timeout_seconds = var.suspend_timeout_seconds
