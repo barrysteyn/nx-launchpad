@@ -29,6 +29,7 @@ The full list of root `.env` keys the rest-api uses:
 | `PROJECT_NAME` | Local + cloud | Used in resource naming and runtime branding |
 | `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | Local | Points wrangler at the local DB |
 | `NEON_API_KEY` | `tf-apply` / `deploy` | Mint at <https://console.neon.tech/app/settings/api-keys> |
+| `NEON_ORG_ID` | `tf-apply` / `deploy` (conditional) | Optional. Only set if your `NEON_API_KEY` is project-scoped (Neon API returns 400 "org_id is required" in that case). Find at Neon Console → org switcher → Settings → General information. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `tf-apply` / `deploy` | Needed for Worker + Hyperdrive provisioning |
 | `URL` | `deploy` | Apex domain (e.g. `example.com`) — substituted into `wrangler.jsonc` by the setup skill |
 
@@ -153,6 +154,26 @@ export default defineEntity({
 `jsonb<T>()` treats `T` as a shape hint only — every nested field is optional, matching Postgres reality. If a field is genuinely required, promote it out of JSONB into a real column.
 
 The framework picks up every file under `src/schema/*.ts` automatically — no manual registration.
+
+### Annotating JSONB sub-fields
+
+You can attach metadata to individual JSONB keys by nesting them under `meta.<jsonb-column>.fields`:
+
+```ts
+meta: {
+  data: {
+    label: 'Product data',
+    fields: {
+      description:    { label: 'Description',       type: 'text' },
+      warrantyMonths: { label: 'Warranty (months)', type: 'number', sortable: true },
+    },
+  },
+},
+```
+
+`GET /metadata` then returns the `fields` block nested under the JSONB column. Clients that don't care about sub-field structure can ignore it.
+
+**Contract:** the framework does **not** introspect the JSONB TypeScript shape at runtime. Sub-fields you declare here show up in the metadata response; sub-fields you omit are invisible to clients (even though they still exist in actual rows). Spine columns work the other way around — every column always appears in metadata with derived defaults.
 
 ---
 
