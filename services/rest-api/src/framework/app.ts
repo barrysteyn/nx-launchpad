@@ -11,14 +11,14 @@ import { apiDiscoveryRoutes } from './builtin-routes/api-discovery';
 import { buildRouteIndex } from './auto-mount';
 import { shouldKeepRoute } from './route-filter';
 import type { RouteConfig } from './route-config';
-import type { AppEnv } from '../types';
+import type { AppEnv } from './types';
 
-// Vite eagerly imports every file under src/api/. Each module is expected
-// to default-export a Hono sub-app (typically the result of
-// `createResourceRouter(...)` but custom Hono apps are equally valid),
-// and may optionally export a `routeConfig` to override defaults.
+// Vite eagerly imports every file under src/api/. Files that default-export
+// a Hono sub-app get auto-mounted; everything else (types, shared helpers,
+// etc.) is silently ignored. This lets `src/api/types.ts` and similar
+// non-route files coexist naturally with route files in the same directory.
 const userModules = import.meta.glob<{
-  default: Hono<AppEnv>;
+  default?: Hono<AppEnv>;
   routeConfig?: RouteConfig;
 }>('../api/**/*.ts', { eager: true });
 
@@ -56,6 +56,8 @@ const publicUserRoutes = new Hono<AppEnv>();
 
 for (const [globKey, mountPath] of Object.entries(mounts)) {
   const mod = userModules[globKey];
+  // Skip files without a default Hono sub-app export (types, helpers, etc.).
+  if (!mod.default) continue;
   const cfg = mod.routeConfig ?? {};
   const target = cfg.public ? publicUserRoutes : authed;
   target.route(mountPath, filterCrud(mod.default, cfg.defaultCRUD));
