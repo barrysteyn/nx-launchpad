@@ -14,7 +14,7 @@ type IntrospectedColumn = {
   enumValues?: readonly string[];
 };
 
-type FieldMeta = {
+export type FieldMeta = {
   label: string;
   type: 'text' | 'number' | 'boolean' | 'timestamp' | 'enum' | 'jsonb' | 'uuid';
   required: boolean;
@@ -23,6 +23,12 @@ type FieldMeta = {
   filterable?: boolean;
   sortable?: boolean;
   enumValues?: string[];
+  // Optional nested metadata for JSONB sub-fields. The framework never
+  // introspects the JSONB shape at runtime — `fields` is purely an author-
+  // supplied annotation that passes verbatim into the metadata response.
+  // Sub-fields you don't declare here are absent from the response (even if
+  // they exist in actual rows). See README / CLAUDE.md for the contract.
+  fields?: Record<string, FieldMeta>;
 };
 
 function humanize(name: string): string {

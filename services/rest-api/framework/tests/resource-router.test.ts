@@ -148,4 +148,116 @@ describe('GET /metadata', () => {
     expect(body.fields.createdAt).toBeDefined();
     expect(body.fields.modifiedAt).toBeDefined();
   });
+
+  // JSONB sub-field metadata (Option B).
+  // Convention: `meta.<jsonb-col>.fields = { <subkey>: <override> }` passes through
+  // verbatim into the metadata response. The framework does not introspect the
+  // JSONB TS shape at runtime — anything declared shows up, anything omitted is
+  // simply absent from the response.
+  describe('JSONB sub-field metadata (Option B)', () => {
+    it('passes meta.<jsonb>.fields through to the response', async () => {
+      const products = defineEntity({
+        table: 'products_jsonb_full',
+        columns: {
+          data: jsonb<{ description: string; tags: string[]; warrantyMonths: number }>({ notNull: true }),
+        },
+        meta: {
+          data: {
+            label: 'Product data',
+            fields: {
+              description:    { label: 'Description',         type: 'text' },
+              tags:           { label: 'Tags',                type: 'jsonb' },
+              warrantyMonths: { label: 'Warranty (months)',   type: 'number', sortable: true },
+            },
+          },
+        },
+      });
+      const app = new Hono();
+      app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
+      app.route('/', createResourceRouter(products));
+
+      const body = await (await app.request('/metadata')).json();
+      expect(body.fields.data).toMatchObject({
+        label: 'Product data',
+        type: 'jsonb',
+        required: true,
+        fields: {
+          description:    { label: 'Description',       type: 'text' },
+          tags:           { label: 'Tags',              type: 'jsonb' },
+          warrantyMonths: { label: 'Warranty (months)', type: 'number', sortable: true },
+        },
+      });
+    });
+
+    it('omits the `fields` key entirely when no sub-field meta is declared (backwards-compat)', async () => {
+      const products = defineEntity({
+        table: 'products_jsonb_none',
+        columns: {
+          data: jsonb<{ description: string }>({ notNull: true }),
+        },
+        // No meta.data at all.
+      });
+      const app = new Hono();
+      app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
+      app.route('/', createResourceRouter(products));
+
+      const body = await (await app.request('/metadata')).json();
+      expect(body.fields.data).toMatchObject({ type: 'jsonb', required: true });
+      expect(body.fields.data.fields).toBeUndefined();
+    });
+
+    it('includes only the sub-fields the author declared (partial coverage)', async () => {
+      const products = defineEntity({
+        table: 'products_jsonb_partial',
+        columns: {
+          data: jsonb<{ description: string; tags: string[]; warrantyMonths: number }>({ notNull: true }),
+        },
+        meta: {
+          data: {
+            fields: {
+              description: { label: 'Description', type: 'text' },
+              // tags + warrantyMonths intentionally omitted
+            },
+          },
+        },
+      });
+      const app = new Hono();
+      app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
+      app.route('/', createResourceRouter(products));
+
+      const body = await (await app.request('/metadata')).json();
+      expect(body.fields.data.fields).toEqual({
+        description: { label: 'Description', type: 'text' },
+      });
+      expect(body.fields.data.fields.tags).toBeUndefined();
+      expect(body.fields.data.fields.warrantyMonths).toBeUndefined();
+    });
+
+    it('passes through sub-fields not present in the TS shape (no validation)', async () => {
+      // The framework intentionally does not validate that declared sub-fields
+      // exist in the TS jsonb<T> shape. This documents that behaviour: a
+      // schema author can declare `legacyField` even though `T` doesn't have
+      // it, and the metadata response will include it as written.
+      const products = defineEntity({
+        table: 'products_jsonb_unvalidated',
+        columns: {
+          data: jsonb<{ description: string }>({ notNull: true }),
+        },
+        meta: {
+          data: {
+            fields: {
+              description: { label: 'Description', type: 'text' },
+              legacyField: { label: 'Legacy', type: 'text' },
+            },
+          },
+        },
+      });
+      const app = new Hono();
+      app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
+      app.route('/', createResourceRouter(products));
+
+      const body = await (await app.request('/metadata')).json();
+      expect(body.fields.data.fields.legacyField).toEqual({ label: 'Legacy', type: 'text' });
+    });
+  });
 });

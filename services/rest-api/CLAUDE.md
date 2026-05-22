@@ -71,6 +71,15 @@ If a change feels generic, it belongs in `framework/`. If it's specific to *this
 
 `jsonb<T>` makes every nested field of `T` optional (DeepPartial). That matches Postgres reality — it only enforces "some JSON", not shape. If a JSONB field is truly required, **promote it to a spine column** instead of typing it as required at the TS level.
 
+### JSONB sub-field metadata
+
+You can annotate individual JSONB keys via `meta.<jsonb-col>.fields = { <subkey>: <override> }`. These pass through verbatim into the `/metadata` response under a nested `fields` block.
+
+The framework does **not** validate that declared sub-fields exist in the JSONB TS type. Two consequences worth remembering:
+
+- Omit a sub-field from `meta.<col>.fields` → it's absent from the metadata response, even though it still exists in rows. Use this deliberately to keep transitional/internal JSONB keys off the public API surface.
+- Declare a sub-field that isn't in the TS type → it appears in the response anyway. Adding a sub-field to clients requires editing both the TS shape and the meta block.
+
 ## Inside a handler
 
 After framework middleware runs:

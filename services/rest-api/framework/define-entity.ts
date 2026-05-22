@@ -11,6 +11,7 @@ import {
   type PgEnum,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { FieldMeta } from './resource-router';
 
 export type ColumnOpts = {
   notNull?: boolean;
@@ -115,11 +116,19 @@ function buildColumn(_entityName: string, fieldName: string, marker: ColumnMarke
 
 export type IndexSpec = { name: string; on: string };
 
+// Author-supplied overrides on a single column's derived metadata. Every key
+// is optional — the framework fills in defaults (label from snake-cased name,
+// type from the Drizzle column, required from notNull, enumValues from pgEnum).
+// `fields` is only meaningful on JSONB columns; on other types it has no effect.
+export type FieldMetaOverride = Partial<FieldMeta>;
+
 export type EntitySpec<Cols extends Record<string, ColumnMarker>> = {
   table: string;
   columns: Cols;
   indexes?: IndexSpec[];
-  meta?: Record<string, Record<string, unknown>>;
+  // Per-column metadata overrides. Keys must match a column name in `columns`
+  // (TypeScript will catch typos). All override fields are optional.
+  meta?: Partial<Record<keyof Cols, FieldMetaOverride>>;
 };
 
 export function defineEntity<Cols extends Record<string, ColumnMarker>>(
