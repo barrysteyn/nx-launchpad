@@ -67,6 +67,21 @@ for entry in "gh:gh" "awscli:aws" "terraform:terraform" "jq:jq"; do
   fi
 done
 
+# ── Postgres 18 (local DB for services/rest-api) ─────────────────────────────
+# Pinned to @18 so the workspace doesn't shift when brew bumps the default. The
+# rest-api service's `db-setup-local` Nx target creates the `rest_api_local`
+# database inside this server.
+if ! brew list --versions postgresql@18 >/dev/null 2>&1; then
+  info "Installing postgresql@18..."
+  brew install postgresql@18
+else
+  info "postgresql@18 already installed"
+fi
+
+# Start it as a background service (idempotent — `start` on a running service is a no-op).
+info "Ensuring postgresql@18 service is running..."
+brew services start postgresql@18 >/dev/null
+
 # ── Java 21 (Temurin) — optional ──────────────────────────────────────────────
 if [ "${INSTALL_JAVA:-false}" = "true" ]; then
   if java -version 2>&1 | grep -q "21"; then

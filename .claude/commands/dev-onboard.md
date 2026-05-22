@@ -1,4 +1,4 @@
-Set up the local dev environment for an already-onboarded fork: installs Homebrew, Volta + Node, uv, Maven, optional Java 21, cloud CLIs (gh/aws/terraform/jq), npm modules + husky hooks, VSCode extensions, and configures repo-local git settings.
+Set up the local dev environment for an already-onboarded fork: installs Homebrew, Volta + Node, uv, Maven, optional Java 21, cloud CLIs (gh/aws/terraform/jq), local Postgres 18 (used by `services/rest-api`), npm modules + husky hooks, VSCode extensions, and configures repo-local git settings.
 
 This is the contributor-only setup. For a fresh fork that still needs cloud provisioning, run `/onboard` instead — `/onboard` calls this skill as its first step.
 
@@ -38,7 +38,53 @@ command -v volta && command -v node && command -v uv && command -v gh && command
 
 If any return empty, the user likely needs to open a new terminal for PATH changes to take effect. Tell them to open a new terminal and re-run `/dev-onboard`.
 
-## Step 3 — Configure repo-local git settings
+## Step 3 — Local Postgres (for `services/rest-api`)
+
+The setup script installs `postgresql@18` and starts the brew service. Verify both are healthy and that the root `.env` has the Hyperdrive local-connection-string entry that `wrangler dev` reads when running rest-api locally.
+
+### 3.1 — Confirm `postgresql@18` is running
+
+```bash
+brew services list 2>/dev/null | grep -E '^postgresql@18\s+started' >/dev/null \
+  && echo "postgresql@18 is running" \
+  || { echo "postgresql@18 is NOT running — attempting to start..."; brew services start postgresql@18; }
+```
+
+If `brew services start postgresql@18` still fails after this, halt and ask the user to run `brew doctor` — most failures here are stale Homebrew state.
+
+Then prove the server is reachable from a `psql` client (the rest-api's `db-setup-local` Nx target uses this exact handshake):
+
+```bash
+psql -h localhost -U "$(whoami)" -d postgres -tAc 'select 1' 2>&1
+```
+
+Expected output: `1`. If it errors with `role "<whoami>" does not exist`, the user's macOS account isn't a Postgres superuser yet — typical on a brand-new install. Run:
+
+```bash
+/opt/homebrew/opt/postgresql@18/bin/createuser -s "$(whoami)"
+```
+
+…and retry the `psql` command. If it still fails, halt and surface the exact error.
+
+### 3.2 — Add the Hyperdrive local connection string to `.env`
+
+The rest-api worker reads `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to know which DB to connect to locally. Add it if missing — bake the user's actual username into the value (literal substitution, not `$USER`, because `.env` doesn't expand shell variables):
+
+```bash
+USERNAME="$(whoami)"
+LINE="WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://${USERNAME}@localhost:5432/rest_api_local"
+
+if grep -q '^WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=' .env; then
+  echo "WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE already set in .env — skipping"
+else
+  echo "$LINE" >> .env
+  echo "Appended $LINE to .env"
+fi
+```
+
+The rest-api service is opt-in (listed in `.nxignore`). Adding this line now is harmless if the user never enables rest-api, and it means a future `/setup-rest-api-service` or local-only `npx nx run services/rest-api:serve` works without any extra `.env` editing.
+
+## Step 4 — Configure repo-local git settings
 
 These two settings are project conventions and are set automatically (no prompt). They are repo-local, not global, so other repos on the user's machine are not affected.
 
@@ -56,7 +102,7 @@ git config --get push.autoSetupRemote
 
 Both should output `true`.
 
-## Step 4 — Set git user.name / user.email if missing
+## Step 5 — Set git user.name / user.email if missing
 
 Check whether they're already set (either repo-locally or globally):
 
@@ -87,7 +133,7 @@ git config user.email "<answer>"
 
 If both were already set, skip this step entirely (no prompt).
 
-## Step 5 — Done
+## Step 6 — Done
 
 Print:
 
