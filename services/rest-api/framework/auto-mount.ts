@@ -1,3 +1,7 @@
+import type { Env, Hono } from 'hono';
+import type { RouteConfig } from './route-config';
+import { filterCrud } from './route-filter';
+
 // File-system → HTTP path resolution for `src/api/**/*.ts`.
 //
 // Conventions:
@@ -61,4 +65,45 @@ export function buildRouteIndex(globKeys: string[]): RouteIndex {
   }
 
   return { mounts, conflicts };
+}
+
+export type UserModule<E extends Env> = {
+  default?: Hono<E>;
+  routeConfig?: RouteConfig;
+};
+
+/**
+ * Walk a map of user route modules (produced by `import.meta.glob('../src/api/**\/*.ts')`)
+ * and mount each module on the appropriate group:
+ *   - `routeConfig.public: true`           → public group (no auth)
+ *   - otherwise                             → authed group
+ *
+ * Modules without a default Hono export are silently skipped (so non-route
+ * files like `_types.ts` can coexist in `src/api/`).
+ *
+ * `routeConfig.defaultCRUD` is applied via `filterCrud` so the mounted
+ * sub-app contains only the allowed CRUD operations (plus /metadata and
+ * any custom user-added routes — those are never filtered).
+ *
+ * Throws on mount-path conflicts (e.g., both `foo.ts` and `foo/index.ts`).
+ */
+export function mountUserRoutes<E extends Env>(
+  modules: Record<string, UserModule<E>>,
+  targets: { public: Hono<E>; authed: Hono<E> },
+): void {
+  const { mounts, conflicts } = buildRouteIndex(Object.keys(modules));
+
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Route mount conflicts in src/api/:\n  - ${conflicts.join('\n  - ')}`,
+    );
+  }
+
+  for (const [globKey, mountPath] of Object.entries(mounts)) {
+    const mod = modules[globKey];
+    if (!mod.default) continue;
+    const cfg = mod.routeConfig ?? {};
+    const target = cfg.public ? targets.public : targets.authed;
+    target.route(mountPath, filterCrud(mod.default, cfg.defaultCRUD));
+  }
 }

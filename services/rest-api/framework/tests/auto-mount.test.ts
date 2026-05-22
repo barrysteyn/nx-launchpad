@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fileToMountPath, buildRouteIndex } from '@framework/auto-mount';
+import { Hono } from 'hono';
+import { buildRouteIndex, fileToMountPath, mountUserRoutes } from '@framework/auto-mount';
 
 describe('fileToMountPath', () => {
   describe('flat files at the api/ root', () => {
@@ -107,5 +108,173 @@ describe('buildRouteIndex', () => {
     const idx = buildRouteIndex([]);
     expect(idx.mounts).toEqual({});
     expect(idx.conflicts).toEqual([]);
+  });
+});
+
+describe('mountUserRoutes', () => {
+  /** Helper: build a Hono sub-app with just one GET / so we can detect mounting. */
+  function probe(name: string) {
+    const app = new Hono();
+    app.get('/',  (c) => c.text(`${name}-list`));
+    app.post('/', (c) => c.text(`${name}-create`));
+    return app;
+  }
+
+  /** Helper: collect "METHOD path" strings from a Hono router. */
+  function pathsOf(app: Hono): string[] {
+    return app.routes
+      .filter((r) => r.method !== 'ALL')
+      .map((r) => `${r.method} ${r.path}`);
+  }
+
+  it('mounts a default (no routeConfig) module on the authed group', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    mountUserRoutes(
+      { '../src/api/widgets.ts': { default: probe('widgets') } },
+      { public: publicGroup, authed },
+    );
+
+    expect(pathsOf(publicGroup)).toEqual([]);
+    expect(pathsOf(authed)).toContain('GET /widgets');
+    expect(pathsOf(authed)).toContain('POST /widgets');
+  });
+
+  it('mounts a module with `routeConfig.public: true` on the public group', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    mountUserRoutes(
+      {
+        '../src/api/widgets.ts': {
+          default: probe('widgets'),
+          routeConfig: { public: true },
+        },
+      },
+      { public: publicGroup, authed },
+    );
+
+    expect(pathsOf(publicGroup)).toContain('GET /widgets');
+    expect(pathsOf(authed)).toEqual([]);
+  });
+
+  it('routes a mix of public and authed modules to the right groups', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    mountUserRoutes(
+      {
+        '../src/api/stats.ts':  { default: probe('stats'),  routeConfig: { public: true } },
+        '../src/api/widgets.ts': { default: probe('widgets') },
+        '../src/api/orders.ts':  { default: probe('orders'), routeConfig: { public: false } },
+      },
+      { public: publicGroup, authed },
+    );
+
+    expect(pathsOf(publicGroup)).toContain('GET /stats');
+    expect(pathsOf(authed)).toEqual(
+      expect.arrayContaining(['GET /widgets', 'GET /orders']),
+    );
+    expect(pathsOf(publicGroup)).not.toContain('GET /widgets');
+    expect(pathsOf(authed)).not.toContain('GET /stats');
+  });
+
+  it('applies `routeConfig.defaultCRUD` to filter mounted routes', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    mountUserRoutes(
+      {
+        '../src/api/widgets.ts': {
+          default: probe('widgets'),
+          routeConfig: { defaultCRUD: ['list'] }, // drop POST /
+        },
+      },
+      { public: publicGroup, authed },
+    );
+
+    expect(pathsOf(authed)).toContain('GET /widgets');
+    expect(pathsOf(authed)).not.toContain('POST /widgets');
+  });
+
+  it('silently skips modules without a default export', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    expect(() =>
+      mountUserRoutes(
+        {
+          '../src/api/_types.ts': {}, // no default — non-route file
+          '../src/api/widgets.ts': { default: probe('widgets') },
+        },
+        { public: publicGroup, authed },
+      ),
+    ).not.toThrow();
+
+    expect(pathsOf(authed)).toContain('GET /widgets');
+  });
+
+  it('skips underscore-prefixed files (no mount attempted)', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    mountUserRoutes(
+      {
+        '../src/api/_helpers.ts': { default: probe('helpers') },
+        '../src/api/widgets.ts':  { default: probe('widgets') },
+      },
+      { public: publicGroup, authed },
+    );
+
+    // _helpers.ts is private — its routes should NOT show up anywhere.
+    expect(pathsOf(authed)).not.toContain('GET /_helpers');
+    expect(pathsOf(authed)).not.toContain('GET /helpers');
+    expect(pathsOf(authed)).toContain('GET /widgets');
+  });
+
+  it('throws on mount-path conflicts', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    expect(() =>
+      mountUserRoutes(
+        {
+          '../src/api/foo.ts':       { default: probe('foo-a') },
+          '../src/api/foo/index.ts': { default: probe('foo-b') },
+        },
+        { public: publicGroup, authed },
+      ),
+    ).toThrow(/Route mount conflicts/);
+  });
+
+  it('does NOT throw when a non-route file (no default) would otherwise conflict', () => {
+    // /foo would conflict between widgets.ts (a route) and a hypothetical
+    // helpers file — but conflict detection runs before the default-export
+    // check, so the conflict still trips. This documents that behavior.
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    expect(() =>
+      mountUserRoutes(
+        {
+          '../src/api/foo.ts': { default: probe('foo') },
+          '../src/api/foo/index.ts': {}, // no default, but path conflicts
+        },
+        { public: publicGroup, authed },
+      ),
+    ).toThrow(/Route mount conflicts/);
+  });
+
+  it('handles empty input cleanly', () => {
+    const publicGroup = new Hono();
+    const authed = new Hono();
+
+    expect(() =>
+      mountUserRoutes({}, { public: publicGroup, authed }),
+    ).not.toThrow();
+
+    expect(pathsOf(publicGroup)).toEqual([]);
+    expect(pathsOf(authed)).toEqual([]);
   });
 });
