@@ -27,6 +27,8 @@ Use the Claude Code skills — they handle every step interactively:
 - `/setup-auth-service` — provision Neon Postgres + Hyperdrive, migrate schema, deploy worker, set secrets
 - `/teardown-auth-service` — delete worker, destroy Neon project + Hyperdrive, reset repo to pre-setup state
 
+> **Note on Neon API keys.** If your `NEON_API_KEY` is project-scoped (rather than organization-wide), `terraform apply` will fail with HTTP 400 *"org_id is required"*. In that case, also set `NEON_ORG_ID` in your root `.env`. Both setup skills prompt for it lazily, and `.env.example` documents where to find the value. See [services/rest-api/README.md](../rest-api/README.md#neon-api-keys-org-wide-vs-project-scoped) for the full explanation of the two key flavours.
+
 ---
 
 ## Authorization modes
