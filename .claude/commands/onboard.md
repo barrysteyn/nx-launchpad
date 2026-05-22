@@ -556,12 +556,12 @@ Otherwise (interactive mode), for each subdirectory listed:
 2. If they say no, skip this service.
 
 3. If they say yes:
-   - Check whether `.claude/commands/setup-<svc>.md` exists.
+   - Check whether `.claude/commands/setup-<svc>-service.md` exists. (Naming convention: per-service setup skills are named `setup-<svc>-service.md` — matches `teardown-<svc>-service.md`.)
    - If it does **not** exist, print a warning and skip:
 
-     > "No setup skill found at `.claude/commands/setup-<svc>.md`. Skipping `<svc>` — set it up manually if needed."
+     > "No setup skill found at `.claude/commands/setup-<svc>-service.md`. Skipping `<svc>` — set it up manually if needed."
 
-   - If it exists, invoke `/setup-<svc>` inline. The skill is responsible for: applying its Terraform, removing the `services/<svc>` line from `.nxignore`, deploying the worker to staging, and setting any required secrets.
+   - If it exists, invoke `/setup-<svc>-service` inline. The skill is responsible for: applying its Terraform, removing the `services/<svc>` line from `.nxignore`, deploying the worker to staging, and setting any required secrets.
 
 While iterating, track each service's outcome (`enabled`, `skipped`, or `missing-skill`). After the loop, print a one-line summary:
 
@@ -627,7 +627,7 @@ git add README.md
 # KV-ID writes (Step 4) — wrangler.jsonc files across apps, services, generator templates
 git add apps/*/wrangler.jsonc services/*/wrangler.jsonc tools/generators/*/files/wrangler.jsonc__tmpl__ 2>/dev/null || true
 
-# .nxignore — modified by per-service /setup-<svc> skills
+# .nxignore — modified by per-service /setup-<svc>-service skills
 git add .nxignore 2>/dev/null || true
 
 # Teardown skill removals (Step 8.1 on real-fork runs)
