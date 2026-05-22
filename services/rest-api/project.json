@@ -29,7 +29,7 @@
       "executor": "nx:run-commands",
       "options": { "command": "npx vitest run", "cwd": "{projectRoot}" }
     },
-    "db-setup-local": {
+    "db-setup:local": {
       "executor": "nx:run-commands",
       "options": {
         "commands": [
@@ -40,7 +40,7 @@
     },
     "db-push:local": {
       "executor": "nx:run-commands",
-      "dependsOn": ["db-setup-local"],
+      "dependsOn": ["db-setup:local"],
       "options": {
         "command": "DATABASE_URL=postgres://$(whoami)@localhost:5432/rest_api_local npx drizzle-kit push",
         "cwd": "{projectRoot}"
@@ -68,7 +68,10 @@
     "seed-local-kv": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx wrangler kv key put config --binding CONFIG_KV --local --path=../../config/files/local.resolved.json",
+        "commands": [
+          "npx nx run config:resolve -- --environment=local --outFile=files/local.resolved.json",
+          "npx wrangler kv key put config --env local --binding CONFIG_KV --local --path=../../config/files/local.resolved.json"
+        ],
         "cwd": "{projectRoot}"
       }
     },
@@ -76,7 +79,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["db-push:local", "seed-local-kv"],
       "options": {
-        "command": "npx wrangler dev",
+        "command": "CLOUDFLARE_ENV=local npx vite",
         "cwd": "{projectRoot}"
       }
     },
