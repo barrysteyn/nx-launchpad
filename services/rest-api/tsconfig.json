@@ -3,5 +3,16 @@
   "references": [
     { "path": "./tsconfig.worker.json" },
     { "path": "./tsconfig.test.json" }
-  ]
+  ],
+  // Mirror the path aliases here so tools that only read the root tsconfig
+  // (notably drizzle-kit's TS resolver) can locate `@framework/*` etc.
+  // The "real" type-check paths live in tsconfig.worker.json.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@framework/*": ["./framework/*"],
+      "@schema/*": ["./src/schema/*"],
+      "@api/*": ["./src/api/*"]
+    }
+  }
 }
