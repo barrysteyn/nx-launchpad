@@ -28,7 +28,11 @@ export type FieldMeta = {
   // supplied annotation that passes verbatim into the metadata response.
   // Sub-fields you don't declare here are absent from the response (even if
   // they exist in actual rows). See README / CLAUDE.md for the contract.
-  fields?: Record<string, FieldMeta>;
+  //
+  // Value is `Partial<FieldMeta>` because sub-fields inherit no defaults from
+  // the framework — the author declares exactly what clients should see. A
+  // bare `{ label: 'Description' }` is a valid sub-field entry.
+  fields?: Record<string, Partial<FieldMeta>>;
 };
 
 function humanize(name: string): string {

@@ -25,7 +25,7 @@ export function classifyRoute(route: RouteEntry): CrudMethod | 'metadata' | 'cus
 
 export function shouldKeepRoute(
   route: RouteEntry,
-  defaultCRUD: CrudMethod[] | undefined,
+  defaultCRUD: readonly CrudMethod[] | undefined,
 ): boolean {
   const kind = classifyRoute(route);
   // Custom routes and `/metadata` are unaffected by the filter.
@@ -43,7 +43,7 @@ export function shouldKeepRoute(
  */
 export function filterCrud<E extends Env>(
   router: Hono<E>,
-  defaultCRUD: CrudMethod[] | undefined,
+  defaultCRUD: readonly CrudMethod[] | undefined,
 ): Hono<E> {
   if (defaultCRUD === undefined) return router;
 
