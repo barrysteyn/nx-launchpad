@@ -15,6 +15,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // Local dev only — pinned so the dev URL is deterministic. `strictPort: true`
+  // makes Vite fail loudly if the port is taken (no silent auto-bump). If you
+  // generate two react apps and want to run both in parallel, edit one of them
+  // to use a different port.
+  server: { port: 5173, strictPort: true },
   resolve: {
     alias: {
       'libs/auth-browser': resolve(__dirname, '../../libs/auth/browser/src/index.ts'),

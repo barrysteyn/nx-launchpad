@@ -5,7 +5,13 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   output: 'static',
   integrations: [react()],
+  // Local dev only — pinned so the dev URL is deterministic. The companion
+  // `vite.server.strictPort: true` (below) makes Astro fail loudly if 4321 is
+  // taken instead of silently auto-bumping. Has no effect on staging/production
+  // — those deploy through wrangler against the built static output.
+  server: { port: 4321 },
   vite: {
+    server: { strictPort: true },
     plugins: [tailwindcss()],
     ssr: {
       // @astrojs/react uses virtual modules (astro:react:opts) that must be resolved
