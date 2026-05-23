@@ -82,7 +82,7 @@ function snakeCase(s: string) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyColumnBuilder = any;
 
-function buildColumn(_entityName: string, fieldName: string, marker: ColumnMarker): AnyColumnBuilder {
+function buildColumn(fieldName: string, marker: ColumnMarker): AnyColumnBuilder {
   const colName = snakeCase(fieldName);
   let col: AnyColumnBuilder;
   switch (marker.kind) {
@@ -135,7 +135,7 @@ export function defineEntity<Cols extends Record<string, ColumnMarker>>(
   spec: EntitySpec<Cols>,
 ) {
   const userColumns = Object.fromEntries(
-    Object.entries(spec.columns).map(([k, v]) => [k, buildColumn(spec.table, k, v)]),
+    Object.entries(spec.columns).map(([k, v]) => [k, buildColumn(k, v)]),
   );
   const table = pgTable(
     spec.table,

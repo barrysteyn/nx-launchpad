@@ -90,6 +90,15 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
   const insertSchema = createInsertSchema(entity);
   const updateSchema = createUpdateSchema(entity);
 
+  // Drizzle's public `PgTable` base type doesn't expose user-defined columns or
+  // the internal name Symbol. Hoist the two unsafe reads here so per-request
+  // handlers stay typed and the `as any` escape hatches live in one place.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle internal: user-defined `id` column not visible through PgTable's generic base
+  const idCol = (entity as any).id;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle internal: Symbol-keyed table name
+  const tableName = (entity as any)[Symbol.for('drizzle:Name')] as string;
+  const metadata = deriveMetadata(entity);
+
   app.post('/', zValidator('json', insertSchema), async (c) => {
     const input = c.req.valid('json');
     const [row] = await c.var.db.insert(entity).values(input).returning();
@@ -101,16 +110,10 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
     return c.json(rows);
   });
 
-  app.get('/metadata', (c) => c.json(deriveMetadata(entity)));
+  app.get('/metadata', (c) => c.json(metadata));
 
-  // Drizzle's public `PgTable` base type doesn't expose user-defined columns
-  // or the internal name Symbol, so the dynamic accesses below must escape
-  // the type system. Each `as any` is bounded to a single Drizzle-internal
-  // read — the rest of the handler stays typed.
   app.get('/:id', async (c) => {
     const id = c.req.param('id');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle internal: Symbol-keyed table name + dynamic relational query accessor
-    const tableName = (entity as any)[Symbol.for('drizzle:Name')] as string;
     const row = await c.var.db.query[tableName as keyof typeof c.var.db.query].findFirst({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Drizzle callback exposes user columns dynamically; no narrow type at the generic call site
       where: (t: any) => eq(t.id, id),
@@ -122,21 +125,15 @@ export function createResourceRouter<T extends EntityWithMeta>(entity: T): Hono<
   app.put('/:id', zValidator('json', updateSchema), async (c) => {
     const id = c.req.param('id');
     const input = c.req.valid('json');
-    const [row] = await c.var.db
-      .update(entity)
-      .set(input)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user-defined column not visible through PgTable's generic base
-      .where(eq((entity as any).id, id))
-      .returning();
+    const [row] = await c.var.db.update(entity).set(input).where(eq(idCol, id)).returning();
     if (!row) return c.json({ error: 'Not found' }, 404);
     return c.json(row);
   });
 
   app.delete('/:id', async (c) => {
     const id = c.req.param('id');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- user-defined column not visible through PgTable's generic base
-    const [row] = await c.var.db.delete(entity).where(eq((entity as any).id, id)).returning();
-    if (!row) return c.json({ error: 'Not found' }, 404);
+    const [deleted] = await c.var.db.delete(entity).where(eq(idCol, id)).returning({ id: idCol });
+    if (!deleted) return c.json({ error: 'Not found' }, 404);
     return c.body(null, 204);
   });
 
