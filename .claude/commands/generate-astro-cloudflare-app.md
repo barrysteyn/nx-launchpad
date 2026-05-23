@@ -34,7 +34,7 @@ If it is still `your-domain.com` (the placeholder), the prompts below will offer
 3. **Verify the generated files:**
    - `apps/<app-name>/astro.config.mjs` — `output: 'static'`, `@astrojs/react`, `@tailwindcss/vite`, `vite.ssr.noExternal: ['@astrojs/react']`
    - `apps/<app-name>/wrangler.jsonc` — assets-only config (no `main`, no `vars`), `preview`/`staging`/`production` environments with routes derived from `URL`
-   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `serve`, `deploy`
+   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `dev`, `deploy`
    - `apps/<app-name>/src/pages/index.astro` and `about.astro`
    - `apps/<app-name>/src/components/NavBar.tsx`, `Hero.tsx`, `FeatureCard.tsx`
 

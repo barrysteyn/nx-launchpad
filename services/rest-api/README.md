@@ -19,13 +19,13 @@ brew services start postgresql@18
 WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://your-username@localhost:5432/rest_api_local
 ```
 
-Wrangler reads this in local mode and ignores the Hyperdrive `id` in `wrangler.jsonc`. The database itself (`rest_api_local`) is created on first `serve` — you don't need to `createdb` it yourself.
+Wrangler reads this in development mode and ignores the Hyperdrive `id` in `wrangler.jsonc`. The database itself (`rest_api_local`) is created on first `dev` — you don't need to `createdb` it yourself.
 
 The full list of root `.env` keys the rest-api uses:
 
 | Key | Required for | Notes |
 |---|---|---|
-| `ENVIRONMENT=local` | Local | Bypasses auth, injects a stub user |
+| `ENVIRONMENT=development` | Local | Bypasses auth, injects a stub user |
 | `PROJECT_NAME` | Local + cloud | Used in resource naming and runtime branding |
 | `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | Local | Points wrangler at the local DB |
 | `NEON_API_KEY` | `tf-apply` / `deploy` | Mint at <https://console.neon.tech/app/settings/api-keys> |
@@ -38,7 +38,7 @@ The full list of root `.env` keys the rest-api uses:
 ## Getting started
 
 ```bash
-npx nx run services/rest-api:serve
+npx nx run services/rest-api:dev
 ```
 
 That target creates the local Postgres database if needed, syncs the schema, seeds local config into KV, and starts Vite at **`http://localhost:5174`**. Hit `/api/health/live` to confirm it's up.
@@ -53,7 +53,7 @@ The port is hard-wired in `vite.config.ts` with `strictPort: true` so the URL is
 
 Hard-wiring affects local dev only — staging and production both deploy through wrangler and don't go through Vite.
 
-In local mode (`ENVIRONMENT=local`) auth is bypassed and a stub user is injected. Anything else (`staging`, `production`) requires a real JWT.
+In development mode (`ENVIRONMENT=development`) auth is bypassed and a stub user is injected. Anything else (`staging`, `production`) requires a real JWT.
 
 ---
 
@@ -140,10 +140,10 @@ Writes `migrations/000X_<name>.sql` containing the `CREATE TABLE` + `CREATE TYPE
 ### 4. Try it locally
 
 ```bash
-npx nx run services/rest-api:serve
+npx nx run services/rest-api:dev
 ```
 
-`serve` re-syncs the local Postgres schema (via `db-push-local`) on every start, so your new table is ready immediately. Hit:
+`dev` re-syncs the local Postgres schema (via `db-push-local`) on every start, so your new table is ready immediately. Hit:
 
 ```bash
 curl http://localhost:5173/api/customers/metadata
@@ -152,7 +152,7 @@ curl -X POST http://localhost:5173/api/customers \
   -d '{"email":"alice@example.com","tier":"PRO"}'
 ```
 
-No restart needed for schema-only iterations — re-run `serve` and the changes pick up.
+No restart needed for schema-only iterations — re-run `dev` and the changes pick up.
 
 ### 5. Ship it
 
@@ -318,7 +318,7 @@ After the framework's middleware runs, every authed handler has:
 | Accessor | Contents |
 |---|---|
 | `c.var.db`     | Drizzle client (Postgres via Hyperdrive) |
-| `c.var.user`   | `{ id, email, ... }` from the verified JWT (or a stub in local mode) |
+| `c.var.user`   | `{ id, email, ... }` from the verified JWT (or a stub in development mode) |
 | `c.var.config` | The resolved app config blob |
 
 ---
@@ -327,7 +327,7 @@ After the framework's middleware runs, every authed handler has:
 
 | Workflow | When | Command |
 |---|---|---|
-| **Push** | Local dev — schema syncs on every `serve` | (automatic) |
+| **Push** | Local dev — schema syncs on every `dev` | (automatic) |
 | **Generate** | After editing `src/schema/*.ts`, before opening a PR | `nx run services/rest-api:db-generate` |
 | **Migrate** | Runs automatically inside `deploy:<env>` against Neon | (automatic) |
 
@@ -350,7 +350,7 @@ Each deploy runs: `terraform init` → `terraform apply` → `drizzle-kit migrat
 
 | Target | What it does |
 |---|---|
-| `serve` | Local dev — sets up DB, pushes schema, seeds KV, starts Vite |
+| `dev` | Local dev — sets up DB, pushes schema, seeds KV, starts Vite |
 | `build:staging` / `:production` | Build the worker bundle |
 | `deploy:staging` / `:production` | Terraform apply, migrate, wrangler deploy |
 | `db-setup-local` | Create the local Postgres database if it doesn't exist |

@@ -8,7 +8,7 @@ import pkg from '../../package.json';
 // for schema generation. The CLI introspects the auth config in memory and never
 // opens a real DB connection, so the stubs only need to type-check.
 const stubEnv: Bindings = {
-  ENVIRONMENT: 'local',
+  ENVIRONMENT: 'development',
   PROJECT_NAME: 'stub',
   MULTITENANCY_ENABLED: pkg.multitenancyEnabled ? 'true' : 'false',
   BETTER_AUTH_URL: 'http://localhost',

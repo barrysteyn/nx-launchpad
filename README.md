@@ -36,7 +36,7 @@ A production-ready [Nx](https://nx.dev) monorepo launchpad — fork it once, cus
 >   ```bash
 >   PROJECT_NAME=your-project-name      # namespaces all AWS + Cloudflare resources — choose a short unique name
 >   URL=example.com                     # Used as the A domain for the project
->   ENVIRONMENT=local                   # always local in .env — CI/CD sets this to staging/production automatically
+>   ENVIRONMENT=development             # always development in .env — CI/CD sets this to staging/production automatically
 >   AWS_PROFILE=your-aws-profile        # local dev only — selects the AWS credentials profile to use
 >   AWS_REGION=us-east-1                # AWS region for DynamoDB, SSM, and Lambda
 >   CLOUDFLARE_API_TOKEN=your-api-token
@@ -129,7 +129,7 @@ Or type `/generate-python-app` in Claude Code.
 | `lint` / `format` | Lint and format with ruff |
 | `test` | Run pytest |
 | `build` | Export `requirements.txt` |
-| `serve` | Run the app locally |
+| `dev` | Run the app locally |
 | `deploy:staging` / `deploy:production` | Terraform + deploy |
 
 ---
@@ -150,7 +150,7 @@ Or type `/generate-node-app` in Claude Code.
 | `typecheck` | Type-check with tsc |
 | `test` | Run Vitest |
 | `build` | Compile TypeScript to `dist/` |
-| `serve` | Build and run locally |
+| `dev` | Build and run locally |
 | `deploy:staging` / `deploy:production` | Terraform + deploy |
 
 ---
@@ -164,7 +164,7 @@ The app is split into two runtime environments:
 - **`src/app/`** — React SPA running in the browser
 - **`src/worker/`** — Hono API running in the Cloudflare Workers (workerd) runtime
 
-During local development (`serve`), both run simultaneously via the `@cloudflare/vite-plugin` — React with full HMR, the Hono worker in the real workerd runtime. No second process needed.
+During local development (`dev`), both run simultaneously via the `@cloudflare/vite-plugin` — React with full HMR, the Hono worker in the real workerd runtime. No second process needed.
 
 ```bash
 npx nx generate tools:react-cloudflare-app <app-name>
@@ -178,7 +178,7 @@ Or type `/generate-react-cloudflare-app` in Claude Code.
 | `typecheck` | Type-check both app and worker |
 | `test` | Run Vitest |
 | `build` | Vite build → `dist/client/` |
-| `serve` | Start React HMR + Hono worker at `http://localhost:5173` |
+| `dev` | Start React HMR + Hono worker at `http://localhost:5173` |
 | `deploy:preview` / `deploy:staging` / `deploy:production` | Deploy to Cloudflare Workers |
 
 ---
@@ -202,7 +202,7 @@ Or type `/generate-astro-cloudflare-app` in Claude Code.
 | `typecheck` | Type-check with `astro check` + `tsc --noEmit` |
 | `test` | Run Vitest |
 | `build` | Astro build → `dist/` (static HTML/CSS/JS) |
-| `serve` | Start Astro dev server with HMR at `http://localhost:4321` |
+| `dev` | Start Astro dev server with HMR at `http://localhost:4321` |
 | `deploy:preview` | Deploy to a unique `workers.dev` preview URL; prints `PREVIEW_URL` |
 | `deploy:staging` | Deploy to `staging.your-domain.com` |
 | `deploy:production` | Deploy to `your-domain.com` |
@@ -210,7 +210,7 @@ Or type `/generate-astro-cloudflare-app` in Claude Code.
 **Local development:**
 
 ```bash
-npx nx run <app-name>:serve
+npx nx run <app-name>:dev
 ```
 
 **Deploying** (requires `CLOUDFLARE_API_TOKEN`):

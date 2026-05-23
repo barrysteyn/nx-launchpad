@@ -18,7 +18,7 @@ Config is a two-phase system:
 
 **Phase 2 — load (runtime):** The loader reads the pre-resolved config blob from the appropriate store:
 
-- `local` — reads from `config/files/local.resolved.json` (generated locally via `npx nx run config:resolve`)
+- `development` — reads from `config/files/development.resolved.json` (generated locally via `npx nx run config:resolve`)
 - `staging` / `production` — fetches from DynamoDB table `${PROJECT_NAME}-${environment}-config`
 
 The resolved config is a plain object — no special types or wrappers.
@@ -44,15 +44,15 @@ LOG_LEVEL: warn
 
 ---
 
-## Generating local resolved config
+## Generating the development resolved config
 
 Before running locally, generate the resolved config file:
 
 ```bash
-npx nx run config:resolve --args="--environment=local --outFile=config/files/local.resolved.json"
+npx nx run config:resolve -- --environment=development --outFile=config/files/development.resolved.json
 ```
 
-This reads `config/files/default.yaml` + `config/files/local.yaml`, resolves any `ssm:` values, and writes `config/files/local.resolved.json`. The loader reads this file when `ENVIRONMENT=local`.
+This reads `config/files/default.yaml` + `config/files/development.yaml`, resolves any `ssm:` values, and writes `config/files/development.resolved.json`. The loader reads this file when `ENVIRONMENT=development`.
 
 ---
 
@@ -82,8 +82,8 @@ This runs `terraform apply` (to ensure the DynamoDB table and Cloudflare KV name
 
 | Variable | Required | Description |
 |---|---|---|
-| `ENVIRONMENT` | No | Environment to load (`local`, `staging`, `production`). Defaults to `local`. |
-| `PROJECT_NAME` | Yes (non-local) | Used to construct the DynamoDB table name: `${PROJECT_NAME}-${environment}-config`. Injected automatically by the Lambda module. |
+| `ENVIRONMENT` | No | Environment to load (`development`, `staging`, `production`). Defaults to `development`. |
+| `PROJECT_NAME` | Yes (non-development) | Used to construct the DynamoDB table name: `${PROJECT_NAME}-${environment}-config`. Injected automatically by the Lambda module. |
 
 #### Usage
 
@@ -101,7 +101,7 @@ The result is cached — call `loadConfig()` freely throughout your app without 
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `environment` | `string` | `ENVIRONMENT` env var or `'local'` | Which environment's config to load |
+| `environment` | `string` | `ENVIRONMENT` env var or `'development'` | Which environment's config to load |
 | `forceReload` | `boolean` | `false` | Bypass cache and re-fetch from the store |
 
 #### Lambda usage

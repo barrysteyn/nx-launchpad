@@ -3,7 +3,7 @@
   "compatibility_date": "2025-01-01",
   "main": "src/worker/index.ts",
   "vars": {
-    "ENVIRONMENT": "local"
+    "ENVIRONMENT": "development"
   },
   "kv_namespaces": [
     {

@@ -25,7 +25,7 @@ If a change feels generic, it belongs in `framework/`. If it's specific to *this
 | `framework/route-filter.ts` | Filters generated CRUD against `routeConfig.defaultCRUD` |
 | `framework/route-config.ts` | `RouteConfig` type (`public?`, `defaultCRUD?`) |
 | `framework/define-entity.ts` | The schema DSL — markers + `pgEnum` + `defineEntity` |
-| `framework/middleware/auth.ts` | JWT verification; bypasses in `ENVIRONMENT=local` and injects a stub user |
+| `framework/middleware/auth.ts` | JWT verification; bypasses in `ENVIRONMENT=development` and injects a stub user |
 | `framework/middleware/db.ts` | Per-request postgres.js + Drizzle. `prepare: false` is mandatory (see gotchas) |
 | `framework/middleware/config.ts` | Loads resolved config from `CONFIG_KV` into `c.var.config` |
 | `framework/middleware/schema-registry.ts` | Flattens `import.meta.glob` modules into Drizzle's `{ name: table }` shape |
@@ -67,7 +67,7 @@ If a change feels generic, it belongs in `framework/`. If it's specific to *this
    ```
 4. `defineEntity` adds `id` (UUID PK), `createdAt`, `modifiedAt` automatically — don't duplicate them.
 5. After editing schema files: `npx nx run services/rest-api:db-generate`. Commit the new SQL file in `migrations/`.
-6. Locally, `serve` re-runs `db-push-local` which syncs schema-from-code directly (no SQL file involved).
+6. Locally, `dev` re-runs `db-push-local` which syncs schema-from-code directly (no SQL file involved).
 
 `jsonb<T>` makes every nested field of `T` optional (DeepPartial). That matches Postgres reality — it only enforces "some JSON", not shape. If a JSONB field is truly required, **promote it to a spine column** instead of typing it as required at the TS level.
 
@@ -87,7 +87,7 @@ After framework middleware runs:
 | Accessor | Source | Notes |
 |---|---|---|
 | `c.var.db` | `dbMiddleware` | Per-request Drizzle client; don't cache anywhere — Workers I/O isolation forbids reuse |
-| `c.var.user` | `authMiddleware` | `{ id, email, ... }` from JWT, or stub user in local mode |
+| `c.var.user` | `authMiddleware` | `{ id, email, ... }` from JWT, or stub user in development mode |
 | `c.var.config` | `configMiddleware` | Resolved config blob from `CONFIG_KV` |
 | `c.env`      | Cloudflare | Bindings: `HYPERDRIVE`, `CONFIG_KV`, `ENVIRONMENT`, `AUTH_BASE_URL`, `PROJECT_NAME` |
 
@@ -124,7 +124,7 @@ Write a failing test first when fixing a framework bug; the existing precedence 
 - **Don't edit files under `migrations/`** after they're committed — generate a new migration instead.
 - **Don't create a barrel `src/schema/index.ts`.** Vite's glob is the registry.
 - **Don't import from `framework/` into `framework/middleware/*` with deep relative paths.** Use the existing structure; relative within-framework imports are fine but don't reach into `src/`.
-- **Don't add `serve:<env>` for staging/production.** Local-only. Production runs in CF Workers.
+- **Don't add `dev:<env>` for staging/production.** Local-only. Production runs in CF Workers.
 - **Don't add `db-migrate:local`.** Local uses `push`. If you want to dry-run a migration locally, do it ad-hoc — adding a target encourages it as a normal step, which it isn't.
 - **Don't catch errors and convert to 200.** Let Hono's error handler return 500 — silent success is worse than a loud failure.
 
@@ -132,7 +132,7 @@ Write a failing test first when fixing a framework bug; the existing precedence 
 
 ```bash
 # Day-to-day
-npx nx run services/rest-api:serve            # everything, local
+npx nx run services/rest-api:dev              # everything, local
 npx nx run services/rest-api:test             # vitest
 npx nx run services/rest-api:typecheck        # tsc on worker config
 npx nx run services/rest-api:lint             # eslint src

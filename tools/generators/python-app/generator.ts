@@ -78,7 +78,7 @@ function buildBaseTargets(appName: string) {
         preview: { command: "echo 'No preview build for Python apps'" },
       },
     },
-    serve: {
+    dev: {
       executor: 'nx:run-commands',
       options: { command: `uv run ${appName}`, cwd: '{projectRoot}' },
     },

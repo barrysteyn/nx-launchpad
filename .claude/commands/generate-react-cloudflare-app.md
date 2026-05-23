@@ -27,7 +27,7 @@ If it is still `your-domain.com` (the placeholder), warn the user that the gener
    - `apps/<app-name>/src/worker/index.ts` — Hono worker entry point
    - `apps/<app-name>/src/app/main.tsx` — React SPA entry
    - `apps/<app-name>/wrangler.jsonc` — Cloudflare Workers config with `preview`, `staging`, and `production` environments; staging route `staging.<URL>`, production route `<URL>`
-   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `serve`, `seed-local-kv`, `deploy`
+   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `dev`, `seed-local-kv`, `deploy`
 
 4. **Run targets to confirm the scaffold works:**
    ```

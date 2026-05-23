@@ -10,7 +10,7 @@ import type { Db } from './middleware/db';
 export type FrameworkBindings = {
   HYPERDRIVE: Hyperdrive;
   CONFIG_KV: KVNamespace;
-  ENVIRONMENT: 'local' | 'staging' | 'production';
+  ENVIRONMENT: 'development' | 'staging' | 'production';
   AUTH_BASE_URL: string;
 };
 

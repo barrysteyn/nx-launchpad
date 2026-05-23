@@ -70,7 +70,7 @@ function buildBaseTargets() {
         preview: { command: "echo 'No preview build for Node CLI apps'" },
       },
     },
-    serve: {
+    dev: {
       executor: 'nx:run-commands',
       dependsOn: ['build'],
       options: { command: 'node dist/main.js', cwd: '{projectRoot}' },

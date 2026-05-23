@@ -105,22 +105,22 @@ Ensure `.env` exists:
 
 Walk through each entry below in order. For each, check if it's set to a non-placeholder value. If so, skip. Otherwise follow the per-row instructions.
 
-#### `ENVIRONMENT=local` (auto-set, no prompt)
+#### `ENVIRONMENT=development` (auto-set, no prompt)
 
-If `.env` doesn't already have `ENVIRONMENT=local`, set it:
+If `.env` doesn't already have `ENVIRONMENT=development`, set it:
 
 ```bash
-if ! grep -q '^ENVIRONMENT=local$' .env; then
+if ! grep -q '^ENVIRONMENT=development$' .env; then
   # Replace any existing ENVIRONMENT line, or append if absent
   if grep -q '^ENVIRONMENT=' .env; then
-    sed -i.bak 's|^ENVIRONMENT=.*|ENVIRONMENT=local|' .env && rm .env.bak
+    sed -i.bak 's|^ENVIRONMENT=.*|ENVIRONMENT=development|' .env && rm .env.bak
   else
-    echo "ENVIRONMENT=local" >> .env
+    echo "ENVIRONMENT=development" >> .env
   fi
 fi
 ```
 
-CI/CD overrides this per environment; locally it stays `local`.
+CI/CD overrides this per environment; locally it stays `development`.
 
 #### `PROJECT_NAME` (ask in chat — non-sensitive)
 
