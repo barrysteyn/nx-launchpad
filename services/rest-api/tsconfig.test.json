@@ -2,7 +2,14 @@
   "extends": "./tsconfig.worker.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
-    "types": ["@cloudflare/workers-types", "vitest/globals"]
+    // `types` REPLACES (does not merge with) the parent's array, so we re-list
+    // `vite/client` here for `import.meta.glob` to be visible inside framework
+    // files that the tests transitively import.
+    "types": ["@cloudflare/workers-types", "vitest/globals", "vite/client"]
   },
-  "include": ["src", "framework"]
+  // Override the parent's `exclude` (which blocks `**/tests/**`). Without this
+  // the test tsconfig would compile only the framework source files — defeating
+  // the point of having a config named "test".
+  "include": ["src", "framework"],
+  "exclude": []
 }

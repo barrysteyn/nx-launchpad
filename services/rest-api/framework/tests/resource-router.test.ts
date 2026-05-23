@@ -3,6 +3,19 @@ import { Hono } from 'hono';
 import { defineEntity, text, jsonb, pgEnum } from '@framework/define-entity';
 import { createResourceRouter } from '@framework/resource-router';
 
+// Hono fixture env — sets `c.var.db` to the mock. The mock's exact shape
+// doesn't matter to the router (it uses `c.var.db` via `any`), so we widen to
+// `unknown` to keep the test file's `c.set('db', ...)` type-clean across
+// different mock shapes.
+type TestEnv = { Variables: { db: unknown } };
+
+// Test JSON body helper — `Response#json()` returns `Promise<unknown>`, which
+// makes every `body.foo.bar` assertion a TS error. Tests verify shape via
+// vitest assertions, not via static types, so we type the helper return as
+// `any` once and the call sites stay clean.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see comment above
+const j = (res: Response): Promise<any> => res.json();
+
 const widgets = defineEntity({
   table: 'widgets',
   columns: { label: text({ notNull: true }) },
@@ -47,14 +60,14 @@ function mockDb() {
 }
 
 describe('createResourceRouter', () => {
-  let app: Hono;
+  let app: Hono<TestEnv>;
   let db: ReturnType<typeof mockDb>;
 
   beforeEach(() => {
     db = mockDb();
     // Wrap createResourceRouter in a fixture app whose first middleware sets c.var.db.
     // This mirrors how Task 13's dbMiddleware will populate c.var.db in production.
-    const fixture = new Hono();
+    const fixture = new Hono<TestEnv>();
     fixture.use(async (c, next) => {
       c.set('db', db);
       await next();
@@ -73,7 +86,7 @@ describe('createResourceRouter', () => {
       body: JSON.stringify({ label: 'hello' }),
     });
     expect(res.status).toBe(201);
-    const body = await res.json();
+    const body = await j(res);
     expect(body.label).toBe('hello');
   });
 
@@ -90,7 +103,7 @@ describe('createResourceRouter', () => {
     await call('/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: 'a' }) });
     const res = await call('/');
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await j(res);
     expect(Array.isArray(body)).toBe(true);
   });
 });
@@ -108,10 +121,10 @@ const widgetsWithMeta = defineEntity({
 });
 
 describe('GET /metadata', () => {
-  let metaApp: Hono;
+  let metaApp: Hono<TestEnv>;
 
   beforeEach(() => {
-    metaApp = new Hono();
+    metaApp = new Hono<TestEnv>();
     metaApp.use(async (c, next) => {
       c.set('db', mockDb());
       await next();
@@ -122,7 +135,7 @@ describe('GET /metadata', () => {
   it('returns { name, fields } derived from columns + sparse meta', async () => {
     const res = await metaApp.request('/metadata');
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await j(res);
 
     expect(body.name).toBe('widgets_with_meta');
 
@@ -172,11 +185,11 @@ describe('GET /metadata', () => {
           },
         },
       });
-      const app = new Hono();
+      const app = new Hono<TestEnv>();
       app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
       app.route('/', createResourceRouter(products));
 
-      const body = await (await app.request('/metadata')).json();
+      const body = await j(await app.request('/metadata'));
       expect(body.fields.data).toMatchObject({
         label: 'Product data',
         type: 'jsonb',
@@ -197,11 +210,11 @@ describe('GET /metadata', () => {
         },
         // No meta.data at all.
       });
-      const app = new Hono();
+      const app = new Hono<TestEnv>();
       app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
       app.route('/', createResourceRouter(products));
 
-      const body = await (await app.request('/metadata')).json();
+      const body = await j(await app.request('/metadata'));
       expect(body.fields.data).toMatchObject({ type: 'jsonb', required: true });
       expect(body.fields.data.fields).toBeUndefined();
     });
@@ -221,11 +234,11 @@ describe('GET /metadata', () => {
           },
         },
       });
-      const app = new Hono();
+      const app = new Hono<TestEnv>();
       app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
       app.route('/', createResourceRouter(products));
 
-      const body = await (await app.request('/metadata')).json();
+      const body = await j(await app.request('/metadata'));
       expect(body.fields.data.fields).toEqual({
         description: { label: 'Description', type: 'text' },
       });
@@ -252,11 +265,11 @@ describe('GET /metadata', () => {
           },
         },
       });
-      const app = new Hono();
+      const app = new Hono<TestEnv>();
       app.use(async (c, next) => { c.set('db', mockDb()); await next(); });
       app.route('/', createResourceRouter(products));
 
-      const body = await (await app.request('/metadata')).json();
+      const body = await j(await app.request('/metadata'));
       expect(body.fields.data.fields.legacyField).toEqual({ label: 'Legacy', type: 'text' });
     });
   });

@@ -24,7 +24,8 @@ describe('authMiddleware', () => {
       const res = await app.request('/me', {}, { ENVIRONMENT: 'local' } as never);
 
       expect(res.status).toBe(200);
-      const body = await res.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test JSON body; shape is asserted below
+      const body = (await res.json()) as any;
       expect(body.user).toEqual({
         id: 'local-dev-user',
         email: 'dev@local',
