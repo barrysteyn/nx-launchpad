@@ -10,10 +10,9 @@ export default defineEntity({
     ownerId: text({ notNull: true }),
     status:  statusEnum({ notNull: true }),
     data:    jsonb<{
-      description: string; 
-      tags: string[]; 
-      slug: string 
-      foo: string
+      description: string;
+      tags: string[];
+      slug: string;
     }>({ notNull: true }),
   },
   indexes: [{ on: "data->>'slug'", name: 'resources_slug_idx' }],

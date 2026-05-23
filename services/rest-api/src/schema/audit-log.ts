@@ -1,7 +1,5 @@
 import { defineEntity, text, jsonb } from '@framework/define-entity';
 
-// Append-only log of actions taken in the system. Exposed read-only via the
-// API (see `src/api/audit-log.ts` for the routeConfig that enforces this).
 export default defineEntity({
   table: 'audit_log',
   columns: {
