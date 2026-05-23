@@ -10,6 +10,6 @@
   // Override the parent's `exclude` (which blocks `**/tests/**`). Without this
   // the test tsconfig would compile only the framework source files — defeating
   // the point of having a config named "test".
-  "include": ["src", "framework"],
+  "include": ["src", "framework", "tests"],
   "exclude": []
 }
