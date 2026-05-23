@@ -14,14 +14,14 @@ describe('authMiddleware', () => {
     warnSpy.mockRestore();
   });
 
-  describe('when ENVIRONMENT=local', () => {
+  describe('when ENVIRONMENT=development', () => {
     it('bypasses JWT verification and sets c.var.user to the stub', async () => {
       const app = new Hono();
       app.use(authMiddleware);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixture: read framework-set user
       app.get('/me', (c) => c.json({ user: (c as any).var.user }));
 
-      const res = await app.request('/me', {}, { ENVIRONMENT: 'local' } as never);
+      const res = await app.request('/me', {}, { ENVIRONMENT: 'development' } as never);
 
       expect(res.status).toBe(200);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test JSON body; shape is asserted below
@@ -37,8 +37,8 @@ describe('authMiddleware', () => {
       app.use(authMiddleware);
       app.get('/', (c) => c.text('ok'));
 
-      // No Authorization header — would 401 in non-local; should pass here.
-      const res = await app.request('/', {}, { ENVIRONMENT: 'local' } as never);
+      // No Authorization header — would 401 in non-development; should pass here.
+      const res = await app.request('/', {}, { ENVIRONMENT: 'development' } as never);
       expect(res.status).toBe(200);
     });
 
@@ -47,8 +47,8 @@ describe('authMiddleware', () => {
       app.use(authMiddleware);
       app.get('/', (c) => c.text('ok'));
 
-      await app.request('/', {}, { ENVIRONMENT: 'local' } as never);
-      await app.request('/', {}, { ENVIRONMENT: 'local' } as never);
+      await app.request('/', {}, { ENVIRONMENT: 'development' } as never);
+      await app.request('/', {}, { ENVIRONMENT: 'development' } as never);
 
       expect(warnSpy).toHaveBeenCalledTimes(2);
       expect(warnSpy).toHaveBeenCalledWith(
@@ -57,7 +57,7 @@ describe('authMiddleware', () => {
     });
   });
 
-  describe('when ENVIRONMENT is staging/production (non-local)', () => {
+  describe('when ENVIRONMENT is staging/production (non-development)', () => {
     it('returns 401 when no Authorization header is present', async () => {
       const app = new Hono();
       app.use(authMiddleware);
@@ -97,9 +97,9 @@ describe('authMiddleware', () => {
       app.use(authMiddleware);
       app.get('/', (c) => c.text('ok'));
 
-      // No env passed at all → c.env?.ENVIRONMENT is undefined → not local.
+      // No env passed at all → c.env?.ENVIRONMENT is undefined → not development.
       const res = await app.request('/');
-      // Without a Bearer header in non-local mode, jwtMiddleware returns 401.
+      // Without a Bearer header in non-development mode, jwtMiddleware returns 401.
       expect(res.status).toBe(401);
       expect(warnSpy).not.toHaveBeenCalled();
     });

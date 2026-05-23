@@ -85,7 +85,7 @@ export async function astroCloudflareAppGenerator(
         executor: 'nx:run-commands',
         options: { command: 'npx astro build', cwd: '{projectRoot}' },
       },
-      serve: {
+      dev: {
         executor: 'nx:run-commands',
         options: { command: 'npx astro dev', cwd: '{projectRoot}' },
       },

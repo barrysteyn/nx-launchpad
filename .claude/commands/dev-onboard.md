@@ -82,7 +82,7 @@ else
 fi
 ```
 
-The rest-api service is opt-in (listed in `.nxignore`). Adding this line now is harmless if the user never enables rest-api, and it means a future `/setup-rest-api-service` or local-only `npx nx run services/rest-api:serve` works without any extra `.env` editing.
+The rest-api service is opt-in (listed in `.nxignore`). Adding this line now is harmless if the user never enables rest-api, and it means a future `/setup-rest-api-service` or local-only `npx nx run services/rest-api:dev` works without any extra `.env` editing.
 
 ## Step 4 — Configure repo-local git settings
 

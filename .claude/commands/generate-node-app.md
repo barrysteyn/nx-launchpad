@@ -21,7 +21,7 @@ Follow these steps:
    - `apps/<app-name>/tsconfig.json` — `"module": "commonjs"`, `"types": ["node"]`
    - `apps/<app-name>/package.json` — identity fields only, no `"type"` field (defaults to CJS)
    - `apps/<app-name>/eslint.config.js` — CJS flat config with `argsIgnorePattern: '^_'`
-   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `serve`, and all `tf-*` / `deploy` targets if infra was selected
+   - `apps/<app-name>/project.json` — Nx targets: `lint`, `format`, `typecheck`, `test`, `build`, `dev`, and all `tf-*` / `deploy` targets if infra was selected
    - `apps/<app-name>/infra/` — present if infrastructure was selected
 
 4. **Run the generated project's targets to confirm the scaffold works:**
@@ -53,7 +53,7 @@ Follow these steps:
 
 **Conventions to enforce:**
 - App name must be kebab-case
-- The `serve` target builds first (`dependsOn: ["build"]`) then runs `node dist/main.js` — do not use `--experimental-strip-types` directly, as `export` statements cause Node to treat the file as ESM
+- The `dev` target builds first (`dependsOn: ["build"]`) then runs `node dist/main.js` — do not use `--experimental-strip-types` directly, as `export` statements cause Node to treat the file as ESM
 - Never commit `dist/` — it is the compiled output and is gitignored
 - The `build` target compiles TypeScript to `dist/` via `tsc`; the Lambda `source_path` points to `dist/`
 - The Lambda runtime is `nodejs22.x` and the handler is `main.handler`

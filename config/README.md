@@ -36,14 +36,14 @@ STRIPE_SECRET_KEY: ssm:/nx-launchpad/staging/stripe/secret-key
 STRIPE_SECRET_KEY: ssm:/nx-launchpad/production/stripe/secret-key
 ```
 
-Because the environment is part of the path, SSM references belong in the environment overlay files (`staging.yaml`, `production.yaml`) — not in `default.yaml`. Plain string values and local development overrides go in `default.yaml` and `local.yaml`.
+Because the environment is part of the path, SSM references belong in the environment overlay files (`staging.yaml`, `production.yaml`) — not in `default.yaml`. Plain string values and development-environment overrides go in `default.yaml` and `development.yaml`.
 
 There are four files:
 
 | File | Purpose |
 |---|---|
 | `default.yaml` | Base values, used by every environment |
-| `local.yaml` | Overrides for local development |
+| `development.yaml` | Overrides for the local development environment |
 | `staging.yaml` | Overrides for staging |
 | `production.yaml` | Overrides for production |
 
@@ -80,15 +80,15 @@ This runs as part of `npx nx run config:deploy-config:staging/production`, which
 
 ---
 
-## Local resolved file (`src/resolveToFile.ts`)
+## Development resolved file (`src/resolveToFile.ts`)
 
 For local development there is no DynamoDB or KV — instead, generate a pre-resolved JSON file:
 
 ```bash
-npx nx run config:resolve --args="--environment=local --outFile=files/local.resolved.json"
+npx nx run config:resolve -- --environment=development --outFile=files/development.resolved.json
 ```
 
-This calls the resolver with `local` as the environment and writes the result to a JSON file. `libs/config-loader` reads this file when `ENVIRONMENT=local`.
+This calls the resolver with `development` as the environment and writes the result to a JSON file. `libs/config-loader` reads this file when `ENVIRONMENT=development`.
 
 ---
 

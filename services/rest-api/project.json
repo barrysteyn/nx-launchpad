@@ -65,17 +65,17 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "npx nx run config:resolve -- --environment=local --outFile=files/local.resolved.json",
-          "npx wrangler kv key put config --env local --binding CONFIG_KV --local --path=../../config/files/local.resolved.json"
+          "npx nx run config:resolve -- --environment=development --outFile=files/development.resolved.json",
+          "npx wrangler kv key put config --env development --binding CONFIG_KV --local --path=../../config/files/development.resolved.json"
         ],
         "cwd": "{projectRoot}"
       }
     },
-    "serve": {
+    "dev": {
       "executor": "nx:run-commands",
       "dependsOn": ["db-push-local", "seed-local-kv"],
       "options": {
-        "command": "CLOUDFLARE_ENV=local npx vite",
+        "command": "CLOUDFLARE_ENV=development npx vite",
         "cwd": "{projectRoot}"
       }
     },

@@ -25,7 +25,7 @@ src/
 Seed the local KV store and start the dev server:
 
 ```bash
-npx nx run <%= name %>:serve
+npx nx run <%= name %>:dev
 ```
 
 The KV store is seeded automatically before Vite starts. The React SPA and the Hono API both run at `http://localhost:5173` — no second process needed.

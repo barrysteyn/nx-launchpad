@@ -31,11 +31,11 @@ describe('framework/app — composed Hono application', () => {
       expect(res.status).toBe(401);
     });
 
-    it('bypasses auth in local mode (returns non-401)', async () => {
+    it('bypasses auth in development mode (returns non-401)', async () => {
       const res = await app.request(
         '/api/resources',
         {},
-        { ENVIRONMENT: 'local' } as never,
+        { ENVIRONMENT: 'development' } as never,
       );
       // Auth bypassed; downstream middleware (db) will fail with no real
       // bindings in this test context, but the assertion here proves auth

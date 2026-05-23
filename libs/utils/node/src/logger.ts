@@ -1,14 +1,14 @@
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
 
-const isLocal = !process.env['ENVIRONMENT'] || process.env['ENVIRONMENT'] === 'local';
+const isDevelopment = !process.env['ENVIRONMENT'] || process.env['ENVIRONMENT'] === 'development';
 
 export const logger = pino(
   {
     name: process.env['SERVICE_NAME'] ?? 'app',
     level: process.env['LOG_LEVEL'] ?? 'info',
   },
-  isLocal ? PinoPretty({ colorize: true, sync: true }) : undefined,
+  isDevelopment ? PinoPretty({ colorize: true, sync: true }) : undefined,
 );
 
 export const flushLogger = (): Promise<void> =>

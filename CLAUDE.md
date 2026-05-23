@@ -103,12 +103,12 @@ Generated templates that wire path aliases (in `tsconfig*.json`, `vite.config.ts
 
 ### ENVIRONMENT
 
-`ENVIRONMENT` is the universal environment variable that controls which config layer is active. Valid values: `local`, `staging`, `production`.
+`ENVIRONMENT` is the universal environment variable that controls which config layer is active. Valid values: `development`, `staging`, `production`.
 
 Set it in your root `.env` file:
 
 ```bash
-ENVIRONMENT=local
+ENVIRONMENT=development
 ```
 
 The `config` project resolves `config/files/default.yaml` and deep-merges `config/files/{ENVIRONMENT}.yaml` on top — environment values win on conflict. At runtime, apps load the pre-resolved config via `libs/config-loader`.
@@ -178,11 +178,11 @@ Language-specific utility libraries. See [libs/utils/README.md](libs/utils/READM
 |---|---|---|
 | `libs/utils-node` | `libs/utils/node/` | Logger (OTEL + BetterStack), `isJsonObjectOrArray`, `chunkArray` |
 
-**Logger:** import from `libs/utils-node`. Requires `BETTERSTACK_TOKEN` env var in non-local environments, `SERVICE_NAME` for log attribution. Always call `flushLogger()` at the end of Lambda handlers.
+**Logger:** import from `libs/utils-node`. Requires `BETTERSTACK_TOKEN` env var in non-development environments, `SERVICE_NAME` for log attribution. Always call `flushLogger()` at the end of Lambda handlers.
 
 ### libs/config-loader
 
-Per-language runtime loaders. Reads the pre-resolved config blob from DynamoDB (staging/production) or a local JSON file (local). See [libs/config-loader/README.md](libs/config-loader/README.md) for full documentation.
+Per-language runtime loaders. Reads the pre-resolved config blob from DynamoDB (staging/production) or a local JSON file (development). See [libs/config-loader/README.md](libs/config-loader/README.md) for full documentation.
 
 | Project | Path |
 |---|---|
@@ -203,7 +203,7 @@ Or use the `/generate-python-app` skill in Claude Code — it will prompt for al
 
 The generator handles:
 - Python app scaffold (`src/`, `tests/`, `pyproject.toml`, `.python-version`)
-- `project.json` with all standard targets (`lint`, `format`, `test`, `build`, `serve`, and all `tf-*` / `deploy` targets if infra was selected)
+- `project.json` with all standard targets (`lint`, `format`, `test`, `build`, `dev`, and all `tf-*` / `deploy` targets if infra was selected)
 - Lambda Terraform infra for staging and production (optional)
 - API Gateway wired to the Lambda (optional)
 - Runs `uv sync` automatically to generate `uv.lock`
@@ -220,7 +220,7 @@ Or use the `/generate-node-app` skill in Claude Code — it will prompt for all 
 
 The generator handles:
 - Node.js/TypeScript app scaffold (`src/main.ts`, `tests/main.test.ts`, `tsconfig.json`, `.node-version`)
-- `project.json` with all standard targets (`lint`, `format`, `typecheck`, `test`, `build`, `serve`, and all `tf-*` / `deploy` targets if infra was selected)
+- `project.json` with all standard targets (`lint`, `format`, `typecheck`, `test`, `build`, `dev`, and all `tf-*` / `deploy` targets if infra was selected)
 - Lambda Terraform infra for staging and production (optional)
 - API Gateway wired to the Lambda (optional)
 - Runs `npm install --legacy-peer-deps` automatically to keep the lock file in sync
@@ -442,9 +442,9 @@ apps/<name>/
 Key details:
 - **`src/app/`** — all React/browser code; compiled by Vite; `tsconfig.app.json` scopes to this directory only
 - **`src/worker/`** — Hono API routes; runs in the Cloudflare Workers (workerd) runtime; `tsconfig.worker.json` uses `@cloudflare/workers-types` with no DOM lib
-- **`@cloudflare/vite-plugin`** — wires Vite and Wrangler together; during `serve`, the React SPA gets full HMR while the Worker runs in the real workerd runtime simultaneously
+- **`@cloudflare/vite-plugin`** — wires Vite and Wrangler together; during `dev`, the React SPA gets full HMR while the Worker runs in the real workerd runtime simultaneously
 - **`@tanstack/router-plugin`** — file-based routing; watches `src/app/routes/` and auto-generates `routeTree.gen.ts` on every `vite dev`/`vite build`; add routes by creating files, no need to edit `router.tsx`
-- **Config middleware** — `src/worker/middleware/config.ts` loads the resolved config from `CONFIG_KV` on every request; available in route handlers via `c.var.config`; KV must be seeded before serving (`nx run <name>:seed-local-kv`, runs automatically before `serve`)
+- **Config middleware** — `src/worker/middleware/config.ts` loads the resolved config from `CONFIG_KV` on every request; available in route handlers via `c.var.config`; KV must be seeded before serving (`nx run <name>:seed-local-kv`, runs automatically before `dev`)
 - **`/api/*`** requests are routed to the Worker via `run_worker_first: ["/api/*"]` in `wrangler.jsonc`; all other requests serve the SPA
 - **Build output** — Vite outputs to `dist/client/` (SPA assets); `wrangler.jsonc` references `./dist/client` as the assets directory
 - **`workers_dev: false`** is set on the `production` env to prevent the default `*.workers.dev` subdomain being active
@@ -480,7 +480,7 @@ npm install <package> -w apps/<name>
 ### Local development
 
 ```bash
-npx nx run <name>:serve
+npx nx run <name>:dev
 ```
 
 Starts Vite dev server with the `@cloudflare/vite-plugin`. React SPA runs at `http://localhost:5173` with full HMR. Hono API routes (e.g. `http://localhost:5173/api/health`) run in the real workerd runtime simultaneously — no second process needed.

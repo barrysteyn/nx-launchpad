@@ -94,7 +94,7 @@ export async function reactCloudflareAppGenerator(
           production: { command: 'CLOUDFLARE_ENV=production npx vite build --mode production' },
         },
       },
-      serve: {
+      dev: {
         executor: 'nx:run-commands',
         dependsOn: ['seed-local-kv'],
         options: { command: 'npx vite', cwd: '{projectRoot}' },
@@ -103,8 +103,8 @@ export async function reactCloudflareAppGenerator(
         executor: 'nx:run-commands',
         options: {
           commands: [
-            'npx nx run config:resolve --args="--environment=local --outFile=files/local.resolved.json"',
-            'npx wrangler kv key put config --binding CONFIG_KV --local --path=../../config/files/local.resolved.json',
+            'npx nx run config:resolve -- --environment=development --outFile=files/development.resolved.json',
+            'npx wrangler kv key put config --binding CONFIG_KV --local --path=../../config/files/development.resolved.json',
           ],
           parallel: false,
           cwd: '{projectRoot}',

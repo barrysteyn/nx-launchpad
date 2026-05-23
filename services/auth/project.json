@@ -60,7 +60,7 @@
         }
       }
     },
-    "serve": {
+    "dev": {
       "executor": "nx:run-commands",
       "options": {
         "command": "npx vite",
