@@ -1,4 +1,4 @@
-Set up the rest-api service for a fork of this repo. This provisions the required cloud infrastructure (Neon Postgres + Cloudflare Hyperdrive), fills in `wrangler.jsonc` placeholders, deploys the worker (the deploy target runs Terraform, migrates the database, and pushes the worker in one shot), and enables the service in Nx.
+Set up the rest-api service for a fork of this repo. This **removes the shipped demo schemas, routes, migration, and demo-specific integration test** so the fork starts clean, then provisions the required cloud infrastructure (Neon Postgres + Cloudflare Hyperdrive), fills in `wrangler.jsonc` placeholders, deploys the worker (the deploy target runs Terraform, migrates the database, and pushes the worker in one shot), and enables the service in Nx.
 
 Read `services/rest-api/README.md` before starting — it is the source of truth for the runtime contract.
 
@@ -91,13 +91,67 @@ terraform version
 
 If missing, direct the user to <https://developer.hashicorp.com/terraform/install> and halt.
 
-## Step 2 — Confirm the target environment
+## Step 2 — Remove demo material
+
+`services/rest-api` ships with demo schemas, routes, a migration, and a demo-specific integration test that exercise the framework. The setup skill strips all of this so your fork starts clean. The framework itself, `tsconfig`s, `wrangler.jsonc`, infra, and the `tests/` folder (which will host your real integration tests later) are untouched. `src/api/_types.ts` is also kept — every rest-api fork needs that file's `AppEnv` type for its own routes.
+
+Tell the user explicitly before deleting anything:
+
+> "About to remove the rest-api demo material:
+> • 5 demo schemas under `src/schema/` (audit-log, orgs, orgs-members, products, resources)
+> • 6 demo route files under `src/api/` (audit-log, health-stats, products, resources, orgs/index, orgs/members) plus the demo `_helpers.ts`
+> • All files under `migrations/` (folder stays for future generated migrations)
+> • `tests/app.test.ts` (asserts on the demo `/api/resources` routes)
+>
+> Framework, configs, infra, and `src/api/_types.ts` are untouched. Proceeding..."
+
+Then run (idempotent — `rm -f` and `rm -rf` are no-ops on missing paths, so re-running this skill is safe):
+
+```bash
+cd services/rest-api
+
+# Demo schemas
+rm -f src/schema/audit-log.ts \
+      src/schema/orgs.ts \
+      src/schema/orgs-members.ts \
+      src/schema/products.ts \
+      src/schema/resources.ts
+
+# Demo routes (keep src/api/_types.ts — every fork needs the AppEnv type)
+rm -f src/api/_helpers.ts \
+      src/api/audit-log.ts \
+      src/api/health-stats.ts \
+      src/api/products.ts \
+      src/api/resources.ts
+rm -rf src/api/orgs
+
+# Migrations (folder stays as an empty directory for future drizzle-kit output)
+rm -f migrations/*
+
+# Demo integration test — asserts on /api/resources which no longer exists
+rm -f tests/app.test.ts
+
+cd ../..
+```
+
+Verify the residual state matches expectation:
+
+```bash
+ls services/rest-api/src/schema/    # empty
+ls services/rest-api/src/api/       # only _types.ts
+ls services/rest-api/migrations/    # empty (or only .gitkeep if you added one earlier)
+ls services/rest-api/tests/         # empty
+```
+
+If anything unexpected is present, surface the diff and ask the user to confirm before continuing.
+
+## Step 3 — Confirm the target environment
 
 Ask the user: "Which environment are you setting up — staging or production?"
 
 Use their answer as `<env>` throughout the remaining steps.
 
-## Step 3 — Provision infrastructure (Neon Postgres + Hyperdrive)
+## Step 4 — Provision infrastructure (Neon Postgres + Hyperdrive)
 
 ```bash
 npx nx run services/rest-api:tf-apply:<env>
@@ -112,7 +166,7 @@ echo "Hyperdrive ID: $HYPERDRIVE_ID"
 
 If the apply fails with a Cloudflare permissions error, the API token is missing the `Hyperdrive:Edit` permission. Tell the user to update the token (Cloudflare dashboard → My Profile → API Tokens → edit the token) and re-run.
 
-## Step 4 — Substitute placeholders in `wrangler.jsonc`
+## Step 5 — Substitute placeholders in `wrangler.jsonc`
 
 `services/rest-api/wrangler.jsonc` ships with four placeholder forms that this step replaces:
 
@@ -125,7 +179,7 @@ If the apply fails with a Cloudflare permissions error, the API token is missing
 
 The `env.<env>.route.pattern` block exists so `wrangler deploy` has a target — without it, the worker deploys with "No deploy targets" and is unreachable (top-level `workers_dev: false` disables the default `*.workers.dev` URL). It mirrors the pattern used by `services/auth/wrangler.jsonc`.
 
-### 4.1 — Replace global string placeholders
+### 5.1 — Replace global string placeholders
 
 Both `placeholder-project-name` and `placeholder-domain` are identical strings in both env blocks (and within each block `placeholder-domain` appears in both `AUTH_BASE_URL` and `route.pattern`), so `sed -i` with the `g` flag is safe across all occurrences and re-run-idempotent (no-op once gone).
 
@@ -138,7 +192,7 @@ sed -i.bak "s|placeholder-project-name|$PROJECT_NAME|g" services/rest-api/wrangl
 rm services/rest-api/wrangler.jsonc.bak
 ```
 
-### 4.2 — Resolve the existing CONFIG_KV namespace IDs
+### 5.2 — Resolve the existing CONFIG_KV namespace IDs
 
 The `${PROJECT_NAME}-staging-config` and `${PROJECT_NAME}-production-config` KV namespaces were created by `/onboard` (`config:deploy-config:staging` / `:production`). Look them up:
 
@@ -154,7 +208,7 @@ echo "Staging    KV ID: $STAGING_KV_ID"
 echo "Production KV ID: $PRODUCTION_KV_ID"
 ```
 
-### 4.3 — Write the env-scoped IDs
+### 5.3 — Write the env-scoped IDs
 
 Both the KV `id` and the Hyperdrive `id` appear as the literal string `0000000000000000000000000000000000` in both env blocks. Because the two env blocks are otherwise distinguishable by name (`"staging": { ... }` / `"production": { ... }`), use the **Edit tool** with enough surrounding context to disambiguate — do NOT global-sed across all four occurrences.
 
@@ -174,7 +228,7 @@ After the edits, verify no placeholders remain *for the env you set up*:
 grep -n 'placeholder-\|placeholder-domain\|placeholder-project-name' services/rest-api/wrangler.jsonc
 ```
 
-## Step 5 — Deploy
+## Step 6 — Deploy
 
 ```bash
 npx nx run services/rest-api:deploy:<env>
@@ -183,12 +237,12 @@ npx nx run services/rest-api:deploy:<env>
 This single target runs the full pipeline:
 
 1. `terraform init` + `terraform apply` (idempotent — picks up the existing state)
-2. `drizzle-kit migrate` against the freshly-resolved Neon `connection_uri`
+2. `drizzle-kit migrate` against the freshly-resolved Neon `connection_uri` (no-op on a fresh fork after Step 2 — the `migrations/` folder is empty)
 3. `wrangler deploy -e <env> --var PROJECT_NAME:$PROJECT_NAME`
 
-If migrate fails with `permission denied`, check that the Neon role has `CREATE` on the database (it should by default — Neon roles are project-owner level). If wrangler deploy fails with `kv_namespace.id is invalid`, the placeholder replacement in Step 4 didn't land — re-read `wrangler.jsonc` and confirm both env blocks have real IDs.
+If migrate fails with `permission denied`, check that the Neon role has `CREATE` on the database (it should by default — Neon roles are project-owner level). If wrangler deploy fails with `kv_namespace.id is invalid`, the placeholder replacement in Step 5 didn't land — re-read `wrangler.jsonc` and confirm both env blocks have real IDs.
 
-## Step 6 — Enable the service in Nx
+## Step 7 — Enable the service in Nx
 
 Remove `services/rest-api` from `.nxignore` at the repo root. Once removed, Nx will include rest-api in `nx affected` runs and CI pipelines.
 
@@ -197,7 +251,7 @@ sed -i.bak '/^services\/rest-api$/d' .nxignore && rm .nxignore.bak
 grep -q '^services/rest-api$' .nxignore && { echo "ERROR: failed to remove rest-api from .nxignore"; exit 1; } || echo "rest-api enabled in Nx"
 ```
 
-## Step 7 — Verify
+## Step 8 — Verify
 
 Run these against the deployed worker. Replace `<env-prefix>` with `staging.` for staging and empty for production.
 
@@ -205,7 +259,7 @@ Run these against the deployed worker. Replace `<env-prefix>` with `staging.` fo
 2. `curl https://rest-api.<env-prefix>$URL/api/health/ready` — should return `{"status":"ready"}` (this hits Postgres via Hyperdrive)
 3. `curl https://rest-api.<env-prefix>$URL/api/api-discovery/endpoints` — should return `401` (auth required); proves the worker is up and auth is wired
 
-If `/api/health/ready` returns `{"status":"not-ready", ...}`, the Hyperdrive binding isn't reaching Neon. Most common cause: the Hyperdrive `id` in `wrangler.jsonc` doesn't match the Terraform-managed Hyperdrive config (re-check Step 4.3).
+If `/api/health/ready` returns `{"status":"not-ready", ...}`, the Hyperdrive binding isn't reaching Neon. Most common cause: the Hyperdrive `id` in `wrangler.jsonc` doesn't match the Terraform-managed Hyperdrive config (re-check Step 5.3).
 
 If all three pass, the rest-api is live. Tell the user setup is complete and point them to `services/rest-api/README.md` for next steps (adding routes and schemas).
 
@@ -213,4 +267,5 @@ If all three pass, the rest-api is live. Tell the user setup is complete and poi
 
 - Never commit `.env`.
 - Never store secrets in `wrangler.jsonc`.
-- If the user is setting up production after staging, repeat from Step 2 with `production` as the environment. The skill is fully idempotent — re-running it on an already-set-up env is safe.
+- The demo-removal step (Step 2) is destructive but idempotent — re-running on an already-clean fork is a no-op (the `rm -f` and `rm -rf` calls silently skip missing paths).
+- If the user is setting up production after staging, repeat from Step 3 with `production` as the environment. Step 2 will be a no-op on the second run because the demos are already gone. The skill is fully idempotent — re-running it on an already-set-up env is safe.
