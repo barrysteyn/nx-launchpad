@@ -1,9 +1,10 @@
 # Claude Code Instructions
 
 VERY IMPORTANT:
- - DO NOT OVER ENGINEER THINGS. Always opt for the most simple solution possible.
- - When asked a question, NEVER EVER think it is an instruction to take action. Always answer, and then only ask before you take action.
- - Never push to remote git without first asking.
+
+- DO NOT OVER ENGINEER THINGS. Always opt for the most simple solution possible.
+- When asked a question, NEVER EVER think it is an instruction to take action. Always answer, and then only ask before you take action.
+- Never push to remote git without first asking.
 
 ## Git Commits
 
@@ -14,6 +15,7 @@ Always use [Conventional Commits](https://www.conventionalcommits.org/) format f
 ```
 
 Valid types:
+
 - `feat` — a new feature
 - `fix` — a bug fix
 - `chore` — maintenance tasks (deps, config, tooling)
@@ -26,6 +28,7 @@ Valid types:
 - `style` — formatting, whitespace (no logic change)
 
 Examples:
+
 - `feat(analyzer): add crawl depth configuration`
 - `fix(api): handle null response from upstream`
 - `chore: update nx and package dependencies`
@@ -48,6 +51,7 @@ The CI pipeline (`.github/actions/nx-affected`) reads `metadata.ci.profile` from
 ```
 
 Valid profiles:
+
 - `default` — Node/TypeScript only (no extra tooling)
 - `python-uv` — sets up Python 3.11 and uv
 
@@ -57,22 +61,22 @@ If `metadata.ci.profile` is absent, the pipeline defaults to `"default"`. Always
 
 Every Nx project's `name` field must be prefixed with its top-level folder, separated by `/`. The Nx project name is the single source of truth — it doubles as the TypeScript path alias and the import specifier, so the same string appears everywhere a project is referenced.
 
-| Project root | Project name |
-|---|---|
-| `apps/<name>` | `apps/<name>` |
-| `services/<name>` | `services/<name>` |
-| `libs/<single>` | `libs/<single>` |
+| Project root          | Project name                                                                |
+| --------------------- | --------------------------------------------------------------------------- |
+| `apps/<name>`         | `apps/<name>`                                                               |
+| `services/<name>`     | `services/<name>`                                                           |
+| `libs/<single>`       | `libs/<single>`                                                             |
 | `libs/<group>/<leaf>` | `libs/<group>-<leaf>` (single `libs/` prefix, group + leaf joined with `-`) |
-| `config` | `config` (sole exception — repo-root project) |
+| `config`              | `config` (sole exception — repo-root project)                               |
 
 Examples in this repo:
 
-| Root | Name |
-|---|---|
-| `services/auth` | `services/auth` |
-| `libs/infra` | `libs/infra` |
-| `libs/utils/node` | `libs/utils-node` |
-| `libs/auth/browser` | `libs/auth-browser` |
+| Root                      | Name                      |
+| ------------------------- | ------------------------- |
+| `services/auth`           | `services/auth`           |
+| `libs/infra`              | `libs/infra`              |
+| `libs/utils/node`         | `libs/utils-node`         |
+| `libs/auth/browser`       | `libs/auth-browser`       |
 | `libs/config-loader/node` | `libs/config-loader-node` |
 
 **This name is used in every reference site — keep them in sync:**
@@ -158,11 +162,11 @@ terraform apply -auto-approve
 
 Currently:
 
-| Project | Cloudflare Terraform resources | Extra TF_VAR_ vars needed |
-|---|---|---|
-| `config` | Yes (KV namespace) | `environment`, `cloudflare_account_id`, `cloudflare_api_token` |
-| `auth` | Yes (Hyperdrive + Neon Postgres) | `environment`, `cloudflare_account_id`, `cloudflare_api_token` (Neon's provider reads `NEON_API_KEY` from env directly — see note below) |
-| Node.js / Python apps | No (Lambda + API Gateway only) | `environment` |
+| Project               | Cloudflare Terraform resources   | Extra TF*VAR* vars needed                                                                                                                |
+| --------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`              | Yes (KV namespace)               | `environment`, `cloudflare_account_id`, `cloudflare_api_token`                                                                           |
+| `auth`                | Yes (Hyperdrive + Neon Postgres) | `environment`, `cloudflare_account_id`, `cloudflare_api_token` (Neon's provider reads `NEON_API_KEY` from env directly — see note below) |
+| Node.js / Python apps | No (Lambda + API Gateway only)   | `environment`                                                                                                                            |
 
 The `kislerdm/neon` Terraform provider reads `NEON_API_KEY` from the environment directly. Unlike the Cloudflare token (which is plumbed via `TF_VAR_cloudflare_api_token` because it's passed inline to `provider "cloudflare" { api_token = ... }`), the Neon provider receives no inline argument and consumes the env var natively — so Nx targets append `NEON_API_KEY=$NEON_API_KEY` to the command line but do **not** add a `TF_VAR_neon_api_key=...` prefix.
 
@@ -174,8 +178,8 @@ Reusable code lives in `libs/` and is consumed by apps via TypeScript path alias
 
 Language-specific utility libraries. See [libs/utils/README.md](libs/utils/README.md) for full documentation.
 
-| Project | Path | Contents |
-|---|---|---|
+| Project           | Path               | Contents                                                         |
+| ----------------- | ------------------ | ---------------------------------------------------------------- |
 | `libs/utils-node` | `libs/utils/node/` | Logger (OTEL + BetterStack), `isJsonObjectOrArray`, `chunkArray` |
 
 **Logger:** import from `libs/utils-node`. Requires `BETTERSTACK_TOKEN` env var in non-development environments, `SERVICE_NAME` for log attribution. Always call `flushLogger()` at the end of Lambda handlers.
@@ -184,9 +188,9 @@ Language-specific utility libraries. See [libs/utils/README.md](libs/utils/READM
 
 Per-language runtime loaders. Reads the pre-resolved config blob from DynamoDB (staging/production) or a local JSON file (development). See [libs/config-loader/README.md](libs/config-loader/README.md) for full documentation.
 
-| Project | Path |
-|---|---|
-| `libs/config-loader-node` | `libs/config-loader/node/` |
+| Project                     | Path                         |
+| --------------------------- | ---------------------------- |
+| `libs/config-loader-node`   | `libs/config-loader/node/`   |
 | `libs/config-loader-python` | `libs/config-loader/python/` |
 
 ## Generating Apps
@@ -202,6 +206,7 @@ npx nx generate tools:python-app <app-name>
 Or use the `/generate-python-app` skill in Claude Code — it will prompt for all options and run the full generation and verification flow automatically.
 
 The generator handles:
+
 - Python app scaffold (`src/`, `tests/`, `pyproject.toml`, `.python-version`)
 - `project.json` with all standard targets (`lint`, `format`, `test`, `build`, `dev`, and all `tf-*` / `deploy` targets if infra was selected)
 - Lambda Terraform infra for staging and production (optional)
@@ -219,6 +224,7 @@ npx nx generate tools:node-app <app-name>
 Or use the `/generate-node-app` skill in Claude Code — it will prompt for all options, run the generator, verify the scaffold, and run lint/format/typecheck/test/build to confirm everything works — no manual steps required.
 
 The generator handles:
+
 - Node.js/TypeScript app scaffold (`src/main.ts`, `tests/main.test.ts`, `tsconfig.json`, `.node-version`)
 - `project.json` with all standard targets (`lint`, `format`, `typecheck`, `test`, `build`, `dev`, and all `tf-*` / `deploy` targets if infra was selected)
 - Lambda Terraform infra for staging and production (optional)
@@ -227,12 +233,12 @@ The generator handles:
 
 You will be prompted for:
 
-| Prompt | Description | Default |
-|---|---|---|
-| Name | App name in kebab-case | — |
-| Description | Short description of the app | — |
-| Include infra | Include AWS Terraform infrastructure | yes |
-| Include API Gateway | Include API Gateway in front of the Lambda | yes |
+| Prompt              | Description                                | Default |
+| ------------------- | ------------------------------------------ | ------- |
+| Name                | App name in kebab-case                     | —       |
+| Description         | Short description of the app               | —       |
+| Include infra       | Include AWS Terraform infrastructure       | yes     |
+| Include API Gateway | Include API Gateway in front of the Lambda | yes     |
 
 ### Node.js App Structure
 
@@ -258,6 +264,7 @@ apps/<name>/
 ```
 
 Key details:
+
 - **Runtime:** `nodejs22.x` Lambda
 - **Handler:** `main.handler` — the compiled `dist/main.js` exports a named `handler` function
 - **Build:** `npx tsc` compiles to `dist/`; the Lambda `source_path` points to `dist/`
@@ -318,14 +325,14 @@ Set `ENVIRONMENT` as a plain `var` in each environment block in `wrangler.jsonc`
 
 Every module in `libs/infra/terraform/modules` **requires** `project_name`, `app_name`, and `environment`. The module computes the resource name internally — callers must never construct or hard-code the name themselves.
 
-| Module | Path | Resource named |
-|---|---|---|
-| `aws/lambda` | `libs/infra/terraform/modules/aws/lambda` | `${project_name}-${environment}-${app_name}` |
-| `aws/api-gateway` | `libs/infra/terraform/modules/aws/api-gateway` | `${project_name}-${environment}-${app_name}` |
-| `aws/dynamodb` | `libs/infra/terraform/modules/aws/dynamodb` | `${project_name}-${environment}-${app_name}` |
-| `cloudflare/kv` | `libs/infra/terraform/modules/cloudflare/kv` | `${project_name}-${environment}-${app_name}` |
-| `cloudflare/hyperdrive` | `libs/infra/terraform/modules/cloudflare/hyperdrive` | `${project_name}-${environment}-${app_name}` |
-| `neon/postgres` | `libs/infra/terraform/modules/neon/postgres` | `${project_name}-${environment}-${app_name}` (project) |
+| Module                  | Path                                                 | Resource named                                         |
+| ----------------------- | ---------------------------------------------------- | ------------------------------------------------------ |
+| `aws/lambda`            | `libs/infra/terraform/modules/aws/lambda`            | `${project_name}-${environment}-${app_name}`           |
+| `aws/api-gateway`       | `libs/infra/terraform/modules/aws/api-gateway`       | `${project_name}-${environment}-${app_name}`           |
+| `aws/dynamodb`          | `libs/infra/terraform/modules/aws/dynamodb`          | `${project_name}-${environment}-${app_name}`           |
+| `cloudflare/kv`         | `libs/infra/terraform/modules/cloudflare/kv`         | `${project_name}-${environment}-${app_name}`           |
+| `cloudflare/hyperdrive` | `libs/infra/terraform/modules/cloudflare/hyperdrive` | `${project_name}-${environment}-${app_name}`           |
+| `neon/postgres`         | `libs/infra/terraform/modules/neon/postgres`         | `${project_name}-${environment}-${app_name}` (project) |
 
 ## Universal naming convention — `${project_name}-${environment}-${app_name}`
 
@@ -339,12 +346,12 @@ This is the **strict** naming convention for every cloud resource in the workspa
 
    ```jsonc
    {
-     "name": "my-app",                                   // bare — local dev only
+     "name": "my-app", // bare — local dev only
      "env": {
-       "preview":    { "name": "myproj-preview-my-app" },
-       "staging":    { "name": "myproj-staging-my-app" },
-       "production": { "name": "myproj-production-my-app" }
-     }
+       "preview": { "name": "myproj-preview-my-app" },
+       "staging": { "name": "myproj-staging-my-app" },
+       "production": { "name": "myproj-production-my-app" },
+     },
    }
    ```
 
@@ -373,6 +380,24 @@ npx nx run <app>:tf-plan:staging     # plan staging
 npx nx run <app>:deploy:staging      # init + plan + apply staging
 ```
 
+## CI Preflight Checks
+
+Every PR exercises non-destructive equivalents of the deploy chain so issues surface at review time instead of at post-merge deploy. CI runs three tiers in order:
+
+| Tier | Targets                                                                                   | Needs cloud creds?                       | Purpose                                                                                 |
+| ---- | ----------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1    | `lint`, `format`, `test`, `build`, `tf-fmt`, `tf-validate`, `db-check`, `db-schema-fresh` | No                                       | Static checks — fail fast, no secrets needed                                            |
+| 2    | `tf-plan:staging`                                                                         | Yes (AWS + Cloudflare + Neon, read-only) | Catches Terraform errors, drift, `force_replace` markers                                |
+| 3    | `deploy-dry-run:staging`                                                                  | Yes (Cloudflare token)                   | `wrangler deploy --dry-run` — catches wrangler.jsonc binding errors, bundle-size issues |
+
+Per-project targets exposed by this pattern:
+
+- **`db-check`** — runs `drizzle-kit check` for migration ordering / snapshot consistency. Exists on services using Drizzle (`services/auth`, `services/rest-api`).
+- **`db-schema-fresh`** — runs `scripts/check-drizzle-schema-fresh.sh`, which executes `drizzle-kit generate` with a throwaway name and fails if it produces a new migration file (meaning the schema in `src/schema/*.ts` has uncommitted changes). Always cleans up the throwaway `.sql` and resets `migrations/meta/`. Same projects as `db-check`.
+- **`deploy-dry-run`** — `wrangler deploy --dry-run` with the same flags as `deploy`. Exists on every project that ships a Worker (`services/auth`, `services/rest-api`, all `react-cloudflare-app`/`astro-cloudflare-app`-generated apps). Has `:staging` and `:production` configurations.
+
+Generators emit `deploy-dry-run` automatically — when adding a new Cloudflare Worker generator, mirror the pattern.
+
 ## React (Vite + Tailwind) Apps
 
 ### Generating
@@ -385,11 +410,11 @@ Or use the `/generate-react-cloudflare-app` skill in Claude Code — it will pro
 
 You will be prompted for:
 
-| Prompt | Description | Default |
-|---|---|---|
-| Description | Short description of the app | — |
-| Staging domain | Custom domain for staging (e.g. `staging.example.com`) | blank (skipped) |
-| Production domain | Custom domain for production (e.g. `example.com`) | blank (skipped) |
+| Prompt            | Description                                            | Default         |
+| ----------------- | ------------------------------------------------------ | --------------- |
+| Description       | Short description of the app                           | —               |
+| Staging domain    | Custom domain for staging (e.g. `staging.example.com`) | blank (skipped) |
+| Production domain | Custom domain for production (e.g. `example.com`)      | blank (skipped) |
 
 The generator creates the full scaffold and configures `wrangler.jsonc` with `preview`, `staging`, and `production` Cloudflare environments. Custom domains are optional — leave blank and add them to `wrangler.jsonc` later.
 
@@ -440,6 +465,7 @@ apps/<name>/
 ```
 
 Key details:
+
 - **`src/app/`** — all React/browser code; compiled by Vite; `tsconfig.app.json` scopes to this directory only
 - **`src/worker/`** — Hono API routes; runs in the Cloudflare Workers (workerd) runtime; `tsconfig.worker.json` uses `@cloudflare/workers-types` with no DOM lib
 - **`@cloudflare/vite-plugin`** — wires Vite and Wrangler together; during `dev`, the React SPA gets full HMR while the Worker runs in the real workerd runtime simultaneously
