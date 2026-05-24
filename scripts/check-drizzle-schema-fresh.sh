@@ -1,55 +1,57 @@
 #!/usr/bin/env bash
-# -----------------------------------------------------------------------------
-# check-drizzle-schema-fresh.sh
-#
-# CI preflight: detect uncommitted schema changes in a Drizzle-backed project.
-# Runs `drizzle-kit generate` with a unique throwaway name and checks whether
-# any new migration file was created. If so, the schema in `src/schema/*.ts`
-# has changes that aren't captured in committed migrations — a contributor
-# forgot to run `db-generate` and commit the result.
-#
-# Always cleans up after itself: removes the throwaway .sql files it generated
-# AND `git checkout`s `migrations/meta/` so the journal snapshot is reset.
-# Safe to run in a clean tree (no-op when schema is in sync).
-#
-# Run from a project root (e.g. services/auth or services/rest-api).
-# First argument is the drizzle `out` directory relative to cwd (matches the
-# `out:` field in the project's drizzle.config.ts). Defaults to "migrations".
-# Exits 0 if schema is in sync, non-zero if drift is detected.
-# -----------------------------------------------------------------------------
+# Detects uncommitted drizzle schema changes by running `drizzle-kit generate`
+# with a throwaway name. Run from a project root. Arg is the drizzle `out` dir
+# (matches `out:` in the project's drizzle.config.ts) — required because the
+# two drizzle services in this repo disagree (`schema/` vs `migrations/`).
 set -euo pipefail
 
-OUT_DIR="${1:-migrations}"
+OUT_DIR="${1:?usage: check-drizzle-schema-fresh.sh <drizzle-out-dir>}"
 
 if [ ! -d "$OUT_DIR" ]; then
-  echo "No $OUT_DIR/ directory at $(pwd) — skipping schema-fresh check."
+  echo "No $OUT_DIR/ at $(pwd) — skipping."
   exit 0
 fi
 
+# Refuse to run if migrations/meta has staged or unstaged changes — the cleanup
+# step calls `git checkout` on it and would clobber a contributor's WIP.
+if ! git diff --quiet -- "$OUT_DIR/meta" 2>/dev/null \
+   || ! git diff --cached --quiet -- "$OUT_DIR/meta" 2>/dev/null; then
+  echo "ERROR: $OUT_DIR/meta has uncommitted changes; refusing to run (cleanup would discard them)."
+  echo "Commit or stash $OUT_DIR/meta first, or run from a clean tree."
+  exit 1
+fi
+
 TMPMARKER="__ci_drift_check__"
+STDERR_LOG=$(mktemp)
 BEFORE=$(find "$OUT_DIR" -maxdepth 1 -name '*.sql' -type f 2>/dev/null | wc -l | tr -d ' ')
 
 cleanup() {
   find "$OUT_DIR" -maxdepth 1 -name "*${TMPMARKER}*" -delete 2>/dev/null || true
-  # Reset journal snapshot — drizzle-kit may touch this even when no .sql is created.
   git checkout -- "$OUT_DIR/meta" 2>/dev/null || true
+  rm -f "$STDERR_LOG"
 }
 trap cleanup EXIT
 
-# Run generate with a unique name; suppress output (we detect via file count).
-# Allow failures — a malformed schema produces a non-zero exit but we still
-# want to surface "schema is drifted" as the reportable result.
-npx drizzle-kit generate --name="${TMPMARKER}" > /dev/null 2>&1 || true
+# Capture exit code + stderr so a real drizzle-kit failure (broken TS, missing
+# dep, bad alias) doesn't get masked as "in sync".
+set +e
+npx drizzle-kit generate --name="${TMPMARKER}" > /dev/null 2> "$STDERR_LOG"
+GENERATE_EXIT=$?
+set -e
 
 AFTER=$(find "$OUT_DIR" -maxdepth 1 -name '*.sql' -type f 2>/dev/null | wc -l | tr -d ' ')
 
+if [ "$GENERATE_EXIT" -ne 0 ] && [ "$BEFORE" -eq "$AFTER" ]; then
+  echo "ERROR: drizzle-kit generate failed (exit $GENERATE_EXIT). Schema drift is undetermined."
+  echo ''
+  echo '--- drizzle-kit stderr ---'
+  cat "$STDERR_LOG"
+  exit "$GENERATE_EXIT"
+fi
+
 if [ "$BEFORE" -ne "$AFTER" ]; then
-  echo ''
-  echo 'ERROR: schema in src/**/*.ts has uncommitted changes.'
-  echo ''
-  echo 'Run the following locally and commit the new migration file:'
-  echo "  npx nx run $(basename "$(pwd)"):db-generate"
-  echo ''
+  echo "ERROR: schema in src/**/*.ts has uncommitted changes."
+  echo "Run 'npx nx run $(basename "$(pwd)"):db-generate' locally and commit the new migration."
   exit 1
 fi
 
