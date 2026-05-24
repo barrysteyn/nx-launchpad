@@ -1,4 +1,6 @@
 {
   "singleQuote": true,
-  "trailingComma": "none"
+  "overrides": [
+    { "files": "*.jsonc", "options": { "trailingComma": "none" } }
+  ]
 }
