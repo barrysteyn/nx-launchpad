@@ -4,7 +4,6 @@ module "neon_postgres" {
   environment  = var.environment
   app_name     = "rest-api"
   region_id    = "aws-us-east-1"
-  pg_version   = 17
   neon_org_id  = var.neon_org_id
 }
 
