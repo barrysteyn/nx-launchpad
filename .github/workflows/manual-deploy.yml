@@ -106,6 +106,18 @@ jobs:
           nx_command: ${{ steps.nx_cmd.outputs.command }}
           summary_title: '## 🚀 Nx deploy targets'
 
+      # When the user dispatched without an explicit `app`, the nx_command
+      # filtered to projects with a `deploy` target — config is excluded.
+      # Surface it explicitly when affected (or when the user dispatched
+      # `app: config` directly) so the summary tells the whole story.
+      - name: Surface config-deploy in summary
+        if: steps.config_affected.outputs.affected == 'true' || inputs.app == 'config'
+        run: |
+          {
+            echo ''
+            echo '> 🔧 **`config` will deploy** via the `deploy-config` target (handled by a dedicated step in the deploy job).'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: deploy (${{ needs.plan.outputs.environment }})
     needs: plan

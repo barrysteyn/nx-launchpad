@@ -85,6 +85,17 @@ jobs:
           nx_command: 'npx nx show projects --affected --with-target deploy --json'
           summary_title: '## 🚀 Nx deploy targets'
 
+      # config has no `deploy` target so the filter above hides it. Surface
+      # it explicitly when affected, so the plan-job summary tells the whole
+      # story without forcing a click into the deploy job's table.
+      - name: Surface config-deploy in summary
+        if: steps.config_affected.outputs.affected == 'true'
+        run: |
+          {
+            echo ''
+            echo '> 🔧 **`config` will deploy** via the `deploy-config` target (handled by a dedicated step in the deploy job).'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   find-pr:
     name: Find originating PR
     if: github.event_name == 'push'
