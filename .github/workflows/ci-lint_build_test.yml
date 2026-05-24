@@ -13,9 +13,9 @@ permissions:
 
 env:
   ENVIRONMENT: development
-  NX_DAEMON: "false"
-  NX_NO_CLOUD: "true"
-  NX_SKIP_NX_CACHE: "false"
+  NX_DAEMON: 'false'
+  NX_NO_CLOUD: 'true'
+  NX_SKIP_NX_CACHE: 'false'
 
 jobs:
   plan:
@@ -59,7 +59,7 @@ jobs:
         id: affected
         uses: ./.github/actions/nx-affected
         with:
-          summary_title: "## 🧭 Nx affected projects (CI)"
+          summary_title: '## 🧭 Nx affected projects (CI)'
 
   ci:
     name: Lint, Format, Test & Build
@@ -102,14 +102,14 @@ jobs:
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.10.5"
+          terraform_version: '1.10.5'
 
       - name: Set up Java
         if: needs.plan.outputs.needs_java == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: '21'
           cache: maven
 
       - name: Set up Python and uv
@@ -118,13 +118,44 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Validate terraform
+      # ── Tier 1: static checks (no cloud creds, fail fast) ──────────────
+      # Bundles lint, format, test, build with tf-fmt / tf-validate and the
+      # drizzle preflights (db-check, db-schema-fresh). Projects that don't
+      # expose a target are skipped silently by `nx affected`.
+      - name: Tier 1 — static checks
         run: |
-          npx nx affected -t tf-fmt tf-validate
+          npx nx affected -t lint format test build tf-fmt tf-validate db-check db-schema-fresh --parallel --maxParallel=2
 
-      - name: Run lint, format, test, and build on affected projects
+      # ── Tier 2: terraform plan against staging (read-only) ─────────────
+      # Catches drift, force-replace markers, and provider errors before
+      # they surface at post-merge deploy. ENVIRONMENT is overridden to
+      # `staging` so the TF_VAR_environment value used inside the plan
+      # matches the configuration we're asking nx to use.
+      - name: Tier 2 — terraform plan (staging)
+        env:
+          ENVIRONMENT: staging
+          AWS_REGION: us-east-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+          URL: ${{ vars.URL }}
         run: |
-          npx nx affected -t lint format test build --parallel --maxParallel=2
+          npx nx affected -t tf-plan --configuration=staging --parallel --maxParallel=2
+
+      # ── Tier 3: wrangler deploy --dry-run against staging ──────────────
+      # Validates wrangler.jsonc bindings, bundle size, and KV/Hyperdrive
+      # references for every affected Cloudflare Worker without uploading.
+      - name: Tier 3 — wrangler deploy --dry-run (staging)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+          URL: ${{ vars.URL }}
+        run: |
+          npx nx affected -t deploy-dry-run --configuration=staging --parallel --maxParallel=2
 
   comment:
     name: Comment affected projects on PR
