@@ -1,0 +1,22 @@
+name: Commit Lint
+
+# Validates every commit on a PR against Conventional Commits
+# (`@commitlint/config-conventional`, bundled with the action).
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    name: Validate Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      # fetch-depth: 0 — the action diffs base..head to find which commits
+      # to lint. Without full history it can only see the merge commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: wagoid/commitlint-github-action@v6

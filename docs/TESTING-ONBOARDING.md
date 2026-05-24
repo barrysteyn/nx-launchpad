@@ -22,7 +22,6 @@ git push -u origin main
 # 3. Configure the test fork
 #    - Add Secrets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
 #    - Add Variables: PROJECT_NAME, URL
-#    - Subscribe to the Cocogitto bot: https://github.com/apps/cocogitto-bot
 #    - (Optional) enable branch protection on main
 
 # 4. Choose a unique test PROJECT_NAME (e.g. "test-launchpad-bs")

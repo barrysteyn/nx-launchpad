@@ -164,11 +164,13 @@ HAS_RAW_KEYS=$([ "$(grep -qE '^AWS_ACCESS_KEY_ID=.+' .env && grep -qE '^AWS_SECR
 > b) Raw `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`"
 
 If they answer **(a)** AWS_PROFILE:
+
 - Ask: "Which profile name?"
 - Update `.env` so it has `AWS_PROFILE=<name>` (replace the placeholder line, or append).
 - Note for later: CI still needs raw access keys in GitHub Secrets; the skill handles this in Step 2.4.
 
 If they answer **(b)** raw keys:
+
 - Tell them:
 
   > "Open `.env` in your editor (`code .env`, `nano .env`, etc.). Add these two lines, replacing the values with your actual keys:
@@ -362,8 +364,8 @@ The bucket name lives in `libs/infra/terraform/backend.hcl`. Fresh forks ship wi
    - If the user answered `n`, halt with manual instructions:
 
      > "Create the bucket yourself:
-     >     aws s3api create-bucket --bucket <unique-name> --region us-east-1
-     >     aws s3api put-bucket-versioning --bucket <unique-name> --versioning-configuration Status=Enabled
+     > aws s3api create-bucket --bucket <unique-name> --region us-east-1
+     > aws s3api put-bucket-versioning --bucket <unique-name> --versioning-configuration Status=Enabled
      > Then update the `bucket = "..."` line in libs/infra/terraform/backend.hcl and re-run /onboard."
 
    - Otherwise, set `BUCKET` to the chosen value and create it:
@@ -384,23 +386,9 @@ The bucket name lives in `libs/infra/terraform/backend.hcl`. Fresh forks ship wi
    echo "Updated bucket in libs/infra/terraform/backend.hcl"
    ```
 
-### 2.6 — Cocogitto bot installed
+### 2.6 — Commit Lint workflow
 
-If `$AUTO` is `true`, assume the bot is installed (test-loop forks always have it). Print `Auto-assuming Cocogitto bot installed (ONBOARD_AUTO=true)` and continue.
-
-Otherwise, programmatic detection of installed GitHub Apps from a user PAT is unreliable — ask the user directly:
-
-> "Is the Cocogitto bot installed on this repo? It's a GitHub App that enforces Conventional Commits on PRs.
->
-> Verify at: https://github.com/<owner>/<repo>/settings/installations
->
-> If not installed, install it now from https://github.com/apps/cocogitto-bot — it's free.
->
-> Confirm installed? [y/N]"
-
-(Replace `<owner>/<repo>` with `$REPO` from Step 2.3 — substitute the value into the prompt text before showing it to the user.)
-
-If they answer no or skip, halt with: "Install the Cocogitto bot at https://github.com/apps/cocogitto-bot, then re-run `/onboard`."
+Conventional Commits are validated on every PR by `.github/workflows/commit-lint.yml` (`wagoid/commitlint-github-action`). No setup needed — the workflow ships with the repo and runs automatically when the first PR is opened. Skip this step.
 
 ### 2.7 — Branch protection on `main` (WARN-ONLY)
 
@@ -430,6 +418,7 @@ npx nx run config:deploy-config:production
 ```
 
 Each invocation:
+
 1. Runs Terraform to create the Cloudflare KV namespace (`${PROJECT_NAME}-<env>-config`) and AWS DynamoDB table (`${PROJECT_NAME}-<env>-config`).
 2. Resolves `config/files/{default,<env>}.yaml` and merges with SSM-referenced values.
 3. Pushes the resolved blob to both stores.
@@ -437,6 +426,7 @@ Each invocation:
 Confirm success: each command should exit 0 and the trailing log lines should mention writing to KV and DynamoDB.
 
 If either fails, common causes:
+
 - `CLOUDFLARE_API_TOKEN` missing the `Workers KV Storage:Edit` permission.
 - `aws s3api head-bucket` for the Terraform state bucket failed silently and Terraform can't acquire state lock.
 - `PROJECT_NAME` contains characters disallowed by Cloudflare (must be DNS-safe lowercase kebab-case).
@@ -472,6 +462,7 @@ If either is empty, halt: both namespaces should have been created in Step 3.
 Now rewrite both KV IDs in every relevant file. The placeholders are `<staging-kv-namespace-id>` and `<production-kv-namespace-id>`. The skill must also detect **stale hardcoded IDs** from a prior `/onboard` run (after a teardown, the namespace gets a new ID — the placeholder is gone but the previously-hardcoded value is now invalid).
 
 For each env (`staging` then `production`), build the target file list. A file is relevant if it either:
+
 - contains the placeholder for that env, OR
 - contains an `"id": "..."` inside the env's block whose value differs from the freshly resolved ID.
 
@@ -532,7 +523,7 @@ If they answer yes:
 
 4. After the deploy, print the staging worker URL (visible in the wrangler output) so the user can verify it loads.
 
-If the deploy fails, halt and surface the error — most failures here are missing values in the root `.env` (URL, PROJECT_NAME) needed at build time, or the new app's `wrangler.jsonc` not having the staging KV ID populated (Step 4 should have written it; if a fresh app was generated *after* Step 4 ran, its `wrangler.jsonc` came from the template which already has the right ID — so this should not happen).
+If the deploy fails, halt and surface the error — most failures here are missing values in the root `.env` (URL, PROJECT_NAME) needed at build time, or the new app's `wrangler.jsonc` not having the staging KV ID populated (Step 4 should have written it; if a fresh app was generated _after_ Step 4 ran, its `wrangler.jsonc` came from the template which already has the right ID — so this should not happen).
 
 ## Step 6 — Services loop
 
@@ -575,6 +566,7 @@ Open `README.md`. Locate the callout block — it begins with:
 
 ```markdown
 > [!IMPORTANT]
+>
 > ### One-Time Setup — Delete This Section When Done
 ```
 
