@@ -1,10 +1,13 @@
 name: Commit Lint
 
-# Validates every commit on a PR against Conventional Commits
-# (`@commitlint/config-conventional`, bundled with the action).
 on:
   pull_request:
     branches: [main]
+
+# Cancel superseded runs when a PR is force-pushed.
+concurrency:
+  group: commitlint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,8 +17,8 @@ jobs:
     name: Validate Conventional Commits
     runs-on: ubuntu-latest
     steps:
-      # fetch-depth: 0 — the action diffs base..head to find which commits
-      # to lint. Without full history it can only see the merge commit.
+      # fetch-depth: 0 — the action needs full history to diff base..head;
+      # the default depth=1 only sees the merge commit.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

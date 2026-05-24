@@ -46,7 +46,7 @@ When asked to merge a branch (locally via `git merge`, or by merging a GitHub PR
   - `git merge -m "<type>(<scope>): <description>"` to provide an explicit conventional message inline.
 - **GitHub PR merge** — prefer squash-merge (the PR title becomes the commit message) or rebase-merge (preserves individual commits). Avoid "Create a merge commit" unless you set a conventional message.
 
-The Commit Lint workflow will reject any non-conventional commit that lands on a PR — including a merge commit with a default message — so verify the message before pushing.
+Verify the merge commit message before pushing — Commit Lint applies to it too.
 
 ## Project CI Profile (`project.json` convention)
 
