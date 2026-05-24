@@ -1,0 +1,100 @@
+name: 'Find originating PR for current commit'
+description: >
+  Resolves the PR that produced the current commit on main, robust to every
+  merge style (squash, rebase, merge commit) and force-pushed PR branches.
+
+  Uses GitHub's authoritative `merge_commit_sha` association (set by GitHub
+  itself at merge time, independent of merge style) as the primary lookup,
+  with exponential-backoff retries to absorb the PR-indexing lag that can
+  follow a merge. Falls back to commit-subject parsing for `(#NN)` (squash)
+  and `Merge pull request #NN` (true merge), and finally to the commit-to-PR
+  REST endpoint as a last resort for rebase merges with extreme indexing
+  lag. Emits a `::warning::` annotation + step-summary entry if all three
+  tiers exhaust.
+
+  Caller must have `pull-requests: read` and `contents: read` permissions.
+
+outputs:
+  pr:
+    description: 'PR number, or empty string if no associated PR could be resolved.'
+    value: ${{ steps.lookup.outputs.pr }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Look up PR
+      id: lookup
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SHA: ${{ github.sha }}
+      run: |
+        # ── Tier 1: merge_commit_sha exact match ─────────────────────────
+        # Authoritative — GitHub sets merge_commit_sha on every PR at merge
+        # time, for every merge style, immune to force-pushes. per_page=30
+        # absorbs the edge case where unrelated PRs are bumped to the top of
+        # the recently-updated list by comments/labels just before our merge.
+        lookup_primary() {
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30" \
+            --jq ".[] | select(.merge_commit_sha == \"$SHA\") | .number" 2>/dev/null \
+            | head -n 1
+        }
+
+        # ── Tier 2: commit-subject parsing ──────────────────────────────
+        # Squash merges include "(#NN)" at the end of the subject by default.
+        # Merge commits use "Merge pull request #NN from ...". Rebase merges
+        # have no PR number in any commit message — they rely on tiers 1 & 3.
+        # Uses the API rather than `git log` so this action stays checkout-free
+        # for callers; only the action.yml needs to be on disk.
+        lookup_subject() {
+          local subject
+          subject=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" \
+            --jq '.commit.message | split("\n")[0]' 2>/dev/null) || return 0
+          local pr
+          pr=$(echo "$subject" | grep -oE '\(#[0-9]+\)$' | tr -d '(#)' || true)
+          [ -z "$pr" ] && pr=$(echo "$subject" | grep -oE 'Merge pull request #[0-9]+' | grep -oE '[0-9]+' || true)
+          echo "$pr"
+        }
+
+        # ── Tier 3: commit-to-PR REST endpoint ──────────────────────────
+        # Same mechanism the previous `jwalton/gh-find-current-pr` used.
+        # Kept as a last-resort safety net for rebase merges with extreme
+        # indexing lag (>135s — essentially never).
+        lookup_commit_api() {
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq '.[0].number // ""' 2>/dev/null || true
+        }
+
+        # ── Tier 1 with exponential backoff (max wait 135s) ─────────────
+        PR=$(lookup_primary)
+        for delay in 5 10 20 40 60; do
+          [ -n "$PR" ] && break
+          echo "Tier-1 (merge_commit_sha) returned empty — retrying in ${delay}s..."
+          sleep "$delay"
+          PR=$(lookup_primary)
+        done
+
+        # ── Tier 2 ──────────────────────────────────────────────────────
+        if [ -z "$PR" ]; then
+          echo 'Tier-1 exhausted — trying Tier-2 (commit-subject parsing)...'
+          PR=$(lookup_subject)
+        fi
+
+        # ── Tier 3 ──────────────────────────────────────────────────────
+        if [ -z "$PR" ]; then
+          echo 'Tier-2 empty — trying Tier-3 (commit-to-PR API)...'
+          PR=$(lookup_commit_api)
+        fi
+
+        # ── Result ──────────────────────────────────────────────────────
+        echo "pr=$PR" >> "$GITHUB_OUTPUT"
+        if [ -n "$PR" ]; then
+          echo "✅ Resolved PR #$PR for commit $SHA"
+        else
+          echo "::warning::find-current-pr: could not resolve a PR for $SHA after exhausting all three lookup tiers (merge_commit_sha + commit-subject parsing + commit-to-PR API)."
+          {
+            echo '## ⚠️ PR lookup failed'
+            echo ''
+            echo "No PR could be resolved for commit \`$SHA\`. Downstream PR-comment jobs will be skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
