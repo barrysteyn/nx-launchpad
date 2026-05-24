@@ -2,7 +2,9 @@ export type ParsedSecret = { version: number; value: string };
 
 const cache = new Map<string, ParsedSecret[]>();
 
-export function parseSecrets(raw: string | undefined): ParsedSecret[] | undefined {
+export function parseSecrets(
+  raw: string | undefined,
+): ParsedSecret[] | undefined {
   if (!raw) return undefined;
   const cached = cache.get(raw);
   if (cached) return cached;
@@ -28,7 +30,9 @@ function parseEntry(entry: string): ParsedSecret {
   }
   const value = trimmed.slice(colonIdx + 1).trim();
   if (!value) {
-    throw new Error(`Empty secret value for version ${version} in BETTER_AUTH_SECRETS.`);
+    throw new Error(
+      `Empty secret value for version ${version} in BETTER_AUTH_SECRETS.`,
+    );
   }
   return { version, value };
 }

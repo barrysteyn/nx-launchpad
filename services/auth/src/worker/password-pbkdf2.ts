@@ -62,7 +62,9 @@ export const pbkdf2Password = {
     if (parts.length !== 2) return false;
     const [saltB64, hashB64] = parts;
     const stored = b64Decode(hashB64);
-    const derived = new Uint8Array(await deriveBits(password, b64Decode(saltB64)));
+    const derived = new Uint8Array(
+      await deriveBits(password, b64Decode(saltB64)),
+    );
     if (stored.length !== derived.length) return false;
     return timingSafeEqual(stored, derived);
   },
