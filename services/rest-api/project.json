@@ -196,9 +196,6 @@
       "executor": "nx:run-commands",
       "options": { "command": "npx vite build", "cwd": "{projectRoot}" },
       "configurations": {
-        "preview": {
-          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
-        },
         "staging": { "command": "CLOUDFLARE_ENV=staging npx vite build" },
         "production": {
           "command": "CLOUDFLARE_ENV=production npx vite build --mode production"
@@ -214,9 +211,6 @@
         "forwardAllArgs": false
       },
       "configurations": {
-        "preview": {
-          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
-        },
         "staging": {
           "commands": [
             "terraform -chdir=infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
@@ -242,9 +236,6 @@
         "cwd": "{projectRoot}"
       },
       "configurations": {
-        "preview": {
-          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
-        },
         "staging": {
           "command": "npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME"
         },
