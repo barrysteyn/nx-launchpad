@@ -16,7 +16,10 @@
     },
     "format": {
       "executor": "nx:run-commands",
-      "options": { "command": "npx prettier --check src", "cwd": "{projectRoot}" }
+      "options": {
+        "command": "npx prettier --check src",
+        "cwd": "{projectRoot}"
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
@@ -81,7 +84,10 @@
     },
     "tf-fmt": {
       "executor": "nx:run-commands",
-      "options": { "command": "terraform fmt -recursive", "cwd": "{projectRoot}/infra" }
+      "options": {
+        "command": "terraform fmt -recursive",
+        "cwd": "{projectRoot}/infra"
+      }
     },
     "tf-init-local": {
       "executor": "nx:run-commands",
@@ -176,15 +182,27 @@
       "executor": "nx:run-commands",
       "options": { "command": "npx vite build", "cwd": "{projectRoot}" },
       "configurations": {
-        "staging":    { "command": "CLOUDFLARE_ENV=staging npx vite build" },
-        "production": { "command": "CLOUDFLARE_ENV=production npx vite build --mode production" }
+        "preview": {
+          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
+        },
+        "staging": { "command": "CLOUDFLARE_ENV=staging npx vite build" },
+        "production": {
+          "command": "CLOUDFLARE_ENV=production npx vite build --mode production"
+        }
       }
     },
     "deploy": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "options": { "cwd": "{projectRoot}", "parallel": false, "forwardAllArgs": false },
+      "options": {
+        "cwd": "{projectRoot}",
+        "parallel": false,
+        "forwardAllArgs": false
+      },
       "configurations": {
+        "preview": {
+          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
+        },
         "staging": {
           "commands": [
             "terraform -chdir=infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
