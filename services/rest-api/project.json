@@ -74,7 +74,7 @@
     "db-schema-fresh": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "bash ../../scripts/check-drizzle-schema-fresh.sh",
+        "command": "bash ../../scripts/check-drizzle-schema-fresh.sh migrations",
         "cwd": "{projectRoot}"
       }
     },
