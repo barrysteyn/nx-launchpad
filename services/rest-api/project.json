@@ -64,6 +64,20 @@
         "cwd": "{projectRoot}"
       }
     },
+    "db-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx drizzle-kit check",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "db-schema-fresh": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bash ../../scripts/check-drizzle-schema-fresh.sh",
+        "cwd": "{projectRoot}"
+      }
+    },
     "seed-local-kv": {
       "executor": "nx:run-commands",
       "options": {
@@ -218,6 +232,24 @@
             "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate",
             "npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME"
           ]
+        }
+      }
+    },
+    "deploy-dry-run": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "preview": {
+          "command": "echo 'REST API is not deployed in preview — consumer apps use staging rest-api directly'"
+        },
+        "staging": {
+          "command": "npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME"
+        },
+        "production": {
+          "command": "npx wrangler deploy -e production --dry-run --var PROJECT_NAME:$PROJECT_NAME"
         }
       }
     }

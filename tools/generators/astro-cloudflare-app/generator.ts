@@ -1,4 +1,10 @@
-import { addProjectConfiguration, formatFiles, generateFiles, logger, Tree } from '@nx/devkit';
+import {
+  addProjectConfiguration,
+  formatFiles,
+  generateFiles,
+  logger,
+  Tree,
+} from '@nx/devkit';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { AstroCloudflareAppGeneratorSchema } from './schema';
@@ -97,16 +103,27 @@ export async function astroCloudflareAppGenerator(
           preview: {
             command: [
               'WRANGLER_OUT=$(npx wrangler deploy -e preview 2>&1);',
-              'VERSION_ID=$(echo "$WRANGLER_OUT" | grep -m1 \'Current Version ID\' | awk \'{print $NF}\');',
+              "VERSION_ID=$(echo \"$WRANGLER_OUT\" | grep -m1 'Current Version ID' | awk '{print $NF}');",
               '[ -n "$VERSION_ID" ] || { echo "$WRANGLER_OUT" >&2; echo \'Failed to extract Version ID\' >&2; exit 1; };',
               'SHORT_ID=$(echo "$VERSION_ID" | cut -d\'-\' -f1);',
-              'BASE_DOMAIN=$(echo "$WRANGLER_OUT" | grep -oE \'https://[a-zA-Z0-9._-]+\\.workers\\.dev\' | head -1 | sed \'s|https://||\');',
+              "BASE_DOMAIN=$(echo \"$WRANGLER_OUT\" | grep -oE 'https://[a-zA-Z0-9._-]+\\.workers\\.dev' | head -1 | sed 's|https://||');",
               '[ -n "$BASE_DOMAIN" ] || { echo "$WRANGLER_OUT" >&2; echo \'Failed to extract base domain\' >&2; exit 1; };',
               'echo PREVIEW_URL=https://$SHORT_ID-$BASE_DOMAIN',
             ],
           },
           staging: { command: 'npx wrangler deploy -e staging' },
           production: { command: 'npx wrangler deploy -e production' },
+        },
+      },
+      'deploy-dry-run': {
+        executor: 'nx:run-commands',
+        dependsOn: ['build'],
+        options: { cwd: '{projectRoot}' },
+        configurations: {
+          staging: { command: 'npx wrangler deploy -e staging --dry-run' },
+          production: {
+            command: 'npx wrangler deploy -e production --dry-run',
+          },
         },
       },
     },

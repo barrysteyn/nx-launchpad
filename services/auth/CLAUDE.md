@@ -9,18 +9,18 @@ Always use these skills for setup and teardown — they handle every step:
 
 ## Key files
 
-| File | Purpose |
-|---|---|
-| `src/worker/auth.ts` | Core better-auth config — plugins, JWT payload, secrets parsing |
-| `src/worker/index.ts` | Hono entry point — routes all `/api/auth/*` and `/.well-known/*` to better-auth |
-| `src/worker/schema.ts` | Drizzle schema (auto-generated — do not edit manually) |
-| `src/worker/db.ts` | `createDb(env)` factory — fresh postgres.js client + Drizzle instance per request (Workers I/O isolation forbids reuse across requests). Returns `{ client, db }` so the caller can `ctx.waitUntil(client.end())`. |
-| `src/worker/types.ts` | `Bindings` interface — declares the `HYPERDRIVE` binding (the Hyperdrive config exposed to the Worker) and all other Cloudflare Worker env bindings |
-| `src/worker/auth.generate.ts` | Stub env for `npx @better-auth/cli generate` — reads `multitenancyEnabled` from `package.json` |
-| `package.json` | Single source of truth for `multitenancyEnabled` (boolean) |
-| `schema/0000_init.sql` | DB migration applied via `db-migrate` target |
-| `wrangler.jsonc` | Cloudflare Worker config — staging and production environments |
-| `infra/` | Terraform for Neon Postgres project + Cloudflare Hyperdrive config |
+| File                          | Purpose                                                                                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/worker/auth.ts`          | Core better-auth config — plugins, JWT payload, secrets parsing                                                                                                                                                    |
+| `src/worker/index.ts`         | Hono entry point — routes all `/api/auth/*` and `/.well-known/*` to better-auth                                                                                                                                    |
+| `src/worker/schema.ts`        | Drizzle schema (auto-generated — do not edit manually)                                                                                                                                                             |
+| `src/worker/db.ts`            | `createDb(env)` factory — fresh postgres.js client + Drizzle instance per request (Workers I/O isolation forbids reuse across requests). Returns `{ client, db }` so the caller can `ctx.waitUntil(client.end())`. |
+| `src/worker/types.ts`         | `Bindings` interface — declares the `HYPERDRIVE` binding (the Hyperdrive config exposed to the Worker) and all other Cloudflare Worker env bindings                                                                |
+| `src/worker/auth.generate.ts` | Stub env for `npx @better-auth/cli generate` — reads `multitenancyEnabled` from `package.json`                                                                                                                     |
+| `package.json`                | Single source of truth for `multitenancyEnabled` (boolean)                                                                                                                                                         |
+| `schema/0000_init.sql`        | DB migration applied via `db-migrate` target                                                                                                                                                                       |
+| `wrangler.jsonc`              | Cloudflare Worker config — staging and production environments                                                                                                                                                     |
+| `infra/`                      | Terraform for Neon Postgres project + Cloudflare Hyperdrive config                                                                                                                                                 |
 
 ## Authorization mode
 
@@ -61,9 +61,21 @@ Optional secrets (enable email features): `AWS_SES_ACCESS_KEY`, `AWS_SES_SECRET_
 ## Schema regeneration
 
 When switching modes or after changing plugins:
+
 ```bash
 npx nx run services/auth:db-generate   # regenerates schema.ts and schema/0000_init.sql
 npx nx run services/auth:db-migrate:staging
+```
+
+## CI preflight targets
+
+These run on every PR (see root CLAUDE.md → "CI Preflight Checks"). Useful to invoke locally before pushing:
+
+```bash
+npx nx run services/auth:db-check                  # drizzle-kit check — migration ordering
+npx nx run services/auth:db-schema-fresh           # asserts schema has no uncommitted changes
+npx nx run services/auth:tf-plan:staging           # terraform plan only (read-only)
+npx nx run services/auth:deploy-dry-run:staging    # wrangler deploy --dry-run
 ```
 
 ## Common gotchas

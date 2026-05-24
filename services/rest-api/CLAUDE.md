@@ -6,35 +6,35 @@ The framework is service-local but designed to be extracted to `libs/` later. **
 
 ## The hard boundary: `framework/` vs `src/`
 
-| Folder | Contains | Who edits |
-|---|---|---|
-| `framework/` | Generic primitives (`createResourceRouter`, `defineEntity`, middleware, auto-mount, types) | Only when extending the framework itself |
-| `src/api/`   | Route files — what hits the wire | All feature work |
-| `src/schema/` | Drizzle entity definitions | All schema work |
-| `migrations/` | Versioned SQL (drizzle-kit output) | **Never by hand** |
+| Folder        | Contains                                                                                   | Who edits                                |
+| ------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `framework/`  | Generic primitives (`createResourceRouter`, `defineEntity`, middleware, auto-mount, types) | Only when extending the framework itself |
+| `src/api/`    | Route files — what hits the wire                                                           | All feature work                         |
+| `src/schema/` | Drizzle entity definitions                                                                 | All schema work                          |
+| `migrations/` | Versioned SQL (drizzle-kit output)                                                         | **Never by hand**                        |
 
-If a change feels generic, it belongs in `framework/`. If it's specific to *this* service's domain, it belongs in `src/`. Don't blur the line.
+If a change feels generic, it belongs in `framework/`. If it's specific to _this_ service's domain, it belongs in `src/`. Don't blur the line.
 
 ## Key files
 
-| File | Purpose |
-|---|---|
-| `framework/app.ts` | Composes the Hono app — CORS, middleware stack, built-in routes, calls `mountUserRoutes` |
-| `framework/auto-mount.ts` | File-system → mount-path. **Sorts deepest-first** so nested literals beat parent `/:id` |
-| `framework/resource-router.ts` | `createResourceRouter(entity)` — POST/GET/GET:id/PUT/DELETE/metadata, with drizzle-zod validation |
-| `framework/route-filter.ts` | Filters generated CRUD against `routeConfig.defaultCRUD` |
-| `framework/route-config.ts` | `RouteConfig` type (`public?`, `defaultCRUD?`) |
-| `framework/define-entity.ts` | The schema DSL — markers + `pgEnum` + `defineEntity` |
-| `framework/middleware/auth.ts` | JWT verification; bypasses in `ENVIRONMENT=development` and injects a stub user |
-| `framework/middleware/db.ts` | Per-request postgres.js + Drizzle. `prepare: false` is mandatory (see gotchas) |
-| `framework/middleware/config.ts` | Loads resolved config from `CONFIG_KV` into `c.var.config` |
-| `framework/middleware/schema-registry.ts` | Flattens `import.meta.glob` modules into Drizzle's `{ name: table }` shape |
-| `framework/builtin-routes/health.ts` | `/api/health` + `/live` + `/ready` |
-| `framework/builtin-routes/api-discovery.ts` | `/api/api-discovery/endpoints` — deduped by method+path |
-| `src/api/_types.ts` | Service-specific `Bindings` + concrete `AppEnv`. **Use `AppEnv` from here** in every route file |
-| `wrangler.jsonc` | `main: "framework/app.ts"`; KV + Hyperdrive bindings live inside each `env.<name>` block (never top-level) |
-| `drizzle.config.ts` | `tsConfigPath: './tsconfig.worker.json'` so aliases resolve |
-| `tsconfig.json` (root) | Mirrors `paths` because drizzle-kit reads root tsconfig only |
+| File                                        | Purpose                                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `framework/app.ts`                          | Composes the Hono app — CORS, middleware stack, built-in routes, calls `mountUserRoutes`                   |
+| `framework/auto-mount.ts`                   | File-system → mount-path. **Sorts deepest-first** so nested literals beat parent `/:id`                    |
+| `framework/resource-router.ts`              | `createResourceRouter(entity)` — POST/GET/GET:id/PUT/DELETE/metadata, with drizzle-zod validation          |
+| `framework/route-filter.ts`                 | Filters generated CRUD against `routeConfig.defaultCRUD`                                                   |
+| `framework/route-config.ts`                 | `RouteConfig` type (`public?`, `defaultCRUD?`)                                                             |
+| `framework/define-entity.ts`                | The schema DSL — markers + `pgEnum` + `defineEntity`                                                       |
+| `framework/middleware/auth.ts`              | JWT verification; bypasses in `ENVIRONMENT=development` and injects a stub user                            |
+| `framework/middleware/db.ts`                | Per-request postgres.js + Drizzle. `prepare: false` is mandatory (see gotchas)                             |
+| `framework/middleware/config.ts`            | Loads resolved config from `CONFIG_KV` into `c.var.config`                                                 |
+| `framework/middleware/schema-registry.ts`   | Flattens `import.meta.glob` modules into Drizzle's `{ name: table }` shape                                 |
+| `framework/builtin-routes/health.ts`        | `/api/health` + `/live` + `/ready`                                                                         |
+| `framework/builtin-routes/api-discovery.ts` | `/api/api-discovery/endpoints` — deduped by method+path                                                    |
+| `src/api/_types.ts`                         | Service-specific `Bindings` + concrete `AppEnv`. **Use `AppEnv` from here** in every route file            |
+| `wrangler.jsonc`                            | `main: "framework/app.ts"`; KV + Hyperdrive bindings live inside each `env.<name>` block (never top-level) |
+| `drizzle.config.ts`                         | `tsConfigPath: './tsconfig.worker.json'` so aliases resolve                                                |
+| `tsconfig.json` (root)                      | Mirrors `paths` because drizzle-kit reads root tsconfig only                                               |
 
 ## Adding a route
 
@@ -44,7 +44,7 @@ If a change feels generic, it belongs in `framework/`. If it's specific to *this
    - Helper files (not routes) → prefix with `_`
 2. Default-export a Hono sub-app — usually `createResourceRouter(entity)`.
 3. Optional: named export `routeConfig` with `public` and/or `defaultCRUD`.
-4. Custom actions on a resource — add them on the router *before* the default export:
+4. Custom actions on a resource — add them on the router _before_ the default export:
 
    ```ts
    const router = createResourceRouter(orgs);
@@ -84,12 +84,12 @@ The framework does **not** validate that declared sub-fields exist in the JSONB 
 
 After framework middleware runs:
 
-| Accessor | Source | Notes |
-|---|---|---|
-| `c.var.db` | `dbMiddleware` | Per-request Drizzle client; don't cache anywhere — Workers I/O isolation forbids reuse |
-| `c.var.user` | `authMiddleware` | `{ id, email, ... }` from JWT, or stub user in development mode |
-| `c.var.config` | `configMiddleware` | Resolved config blob from `CONFIG_KV` |
-| `c.env`      | Cloudflare | Bindings: `HYPERDRIVE`, `CONFIG_KV`, `ENVIRONMENT`, `AUTH_BASE_URL`, `PROJECT_NAME` |
+| Accessor       | Source             | Notes                                                                                  |
+| -------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `c.var.db`     | `dbMiddleware`     | Per-request Drizzle client; don't cache anywhere — Workers I/O isolation forbids reuse |
+| `c.var.user`   | `authMiddleware`   | `{ id, email, ... }` from JWT, or stub user in development mode                        |
+| `c.var.config` | `configMiddleware` | Resolved config blob from `CONFIG_KV`                                                  |
+| `c.env`        | Cloudflare         | Bindings: `HYPERDRIVE`, `CONFIG_KV`, `ENVIRONMENT`, `AUTH_BASE_URL`, `PROJECT_NAME`    |
 
 Public routes (`routeConfig.public: true`) skip auth, config, **and db** middleware. If a public route needs DB access, apply `dbMiddleware` to that sub-app explicitly — see `framework/builtin-routes/health.ts`.
 
@@ -139,9 +139,15 @@ npx nx run services/rest-api:lint             # eslint src
 
 # After editing src/schema/*
 npx nx run services/rest-api:db-generate      # writes migrations/000X_*.sql — commit it
+npx nx run services/rest-api:db-check         # validates migration ordering / snapshot consistency
+npx nx run services/rest-api:db-schema-fresh  # asserts schema has no uncommitted changes (CI preflight)
 
 # Inspect local DB
 npx nx run services/rest-api:db-studio        # drizzle studio against rest_api_local
+
+# Pre-deploy sanity check (mirrors what CI runs on every PR)
+npx nx run services/rest-api:tf-plan:staging          # terraform plan only
+npx nx run services/rest-api:deploy-dry-run:staging   # wrangler deploy --dry-run
 
 # Deploy (runs tf-apply → migrate → wrangler deploy)
 npx nx run services/rest-api:deploy:staging
