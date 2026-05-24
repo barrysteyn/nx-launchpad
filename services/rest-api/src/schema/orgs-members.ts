@@ -6,14 +6,14 @@ export const memberRoleEnum = memberRole.drizzle;
 export default defineEntity({
   table: 'org_members',
   columns: {
-    orgId:  text({ notNull: true }),
+    orgId: text({ notNull: true }),
     userId: text({ notNull: true }),
-    role:   memberRole({ notNull: true }),
-    data:   jsonb<{ joinedVia: string; notes: string }>({ notNull: true }),
+    role: memberRole({ notNull: true }),
+    data: jsonb<{ joinedVia: string; notes: string }>({ notNull: true }),
   },
   meta: {
-    orgId:  { filterable: true },
+    orgId: { filterable: true },
     userId: { filterable: true },
-    role:   { filterable: true },
+    role: { filterable: true },
   },
 });

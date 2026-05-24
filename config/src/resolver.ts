@@ -8,7 +8,9 @@ import { Secrets, isJsonObjectOrArray } from 'libs/utils-node';
 
 const ensureScreamingSnake = (key: string) => {
   if (!/^[A-Z0-9_]+$/.test(key)) {
-    throw new Error(`Invalid config key (must be SCREAMING_SNAKE_CASE): ${key}`);
+    throw new Error(
+      `Invalid config key (must be SCREAMING_SNAKE_CASE): ${key}`,
+    );
   }
 };
 
@@ -24,14 +26,19 @@ const collectSecrets = (obj: unknown, secretMap: Record<string, string>) => {
   }
 };
 
-const resolveSecrets = (obj: unknown, resolved: Record<string, string | null>) => {
+const resolveSecrets = (
+  obj: unknown,
+  resolved: Record<string, string | null>,
+) => {
   if (!isJsonObjectOrArray(obj) || Array.isArray(obj)) return;
   for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
     if (isJsonObjectOrArray(value)) {
       resolveSecrets(value, resolved);
     } else if (typeof value === 'string' && value.startsWith('ssm:')) {
       if (resolved[key] == null) {
-        throw new Error(`Secret for key ${key} not found in SSM at path ${value}`);
+        throw new Error(
+          `Secret for key ${key} not found in SSM at path ${value}`,
+        );
       }
       (obj as Record<string, unknown>)[key] = resolved[key];
     }
@@ -54,7 +61,10 @@ export async function resolveConfig({
     throw new Error(`Config file not found: ${defaultPath}`);
   }
 
-  const base = YAML.parse(readFileSync(defaultPath, 'utf-8')) as Record<string, unknown>;
+  const base = YAML.parse(readFileSync(defaultPath, 'utf-8')) as Record<
+    string,
+    unknown
+  >;
   const overlay = existsSync(envPath)
     ? (YAML.parse(readFileSync(envPath, 'utf-8')) as Record<string, unknown>)
     : {};

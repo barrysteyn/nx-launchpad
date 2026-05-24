@@ -35,9 +35,8 @@ async function dispatchToAuth(
   }
 }
 
-const handleAuth = (
-  c: Context<{ Bindings: Bindings; Variables: Variables }>,
-) => dispatchToAuth(c, c.req.raw);
+const handleAuth = (c: Context<{ Bindings: Bindings; Variables: Variables }>) =>
+  dispatchToAuth(c, c.req.raw);
 
 // better-auth interprets its `jwksPath` config as relative to the auth base
 // (`/api/auth`), so the standards-compliant /.well-known/jwks.json path
