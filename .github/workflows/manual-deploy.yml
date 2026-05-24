@@ -90,9 +90,13 @@ jobs:
         id: nx_cmd
         run: |
           if [[ -n "${{ inputs.app }}" ]]; then
+            # Single-app dispatch: trust the user's input verbatim.
             echo "command=printf '[\"${{ inputs.app }}\"]'" >> $GITHUB_OUTPUT
           else
-            echo "command=npx nx show projects --affected --json" >> $GITHUB_OUTPUT
+            # All-affected dispatch: filter to projects that actually deploy.
+            # `config` deploys via deploy-config (handled separately), libs
+            # have no deploy target, so neither belongs in this list.
+            echo "command=npx nx show projects --affected --with-target deploy --json" >> $GITHUB_OUTPUT
           fi
 
       - name: Compute deploy targets
@@ -105,7 +109,10 @@ jobs:
   deploy:
     name: deploy (${{ needs.plan.outputs.environment }})
     needs: plan
-    if: needs.plan.outputs.count != '0'
+    # The OR on config_affected covers the config-only case: config has
+    # no `deploy` target (deploys via `deploy-config`), so `count` would
+    # be 0 even when the `Deploy config` step below has real work.
+    if: needs.plan.outputs.count != '0' || needs.plan.outputs.config_affected == 'true'
     runs-on: ubuntu-latest
     environment: ${{ needs.plan.outputs.environment }}
     env:

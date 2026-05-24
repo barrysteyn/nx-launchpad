@@ -60,6 +60,11 @@ jobs:
         uses: ./.github/actions/nx-affected
         with:
           summary_title: '## 🧭 Nx affected projects (CI)'
+          # Split the affected list into "will run deploy" vs "affected only"
+          # — most affected projects on a typical PR are libs that won't
+          # deploy, and seeing both halves at a glance is more useful than
+          # a flat list under a "deploy targets" heading.
+          split_by_target: deploy
 
   ci:
     name: Lint, Format, Test & Build
