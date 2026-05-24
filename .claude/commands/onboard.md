@@ -388,7 +388,7 @@ The bucket name lives in `libs/infra/terraform/backend.hcl`. Fresh forks ship wi
 
 ### 2.6 — Commit Lint workflow
 
-Conventional Commits are validated on every PR by `.github/workflows/commit-lint.yml` (`wagoid/commitlint-github-action`). No setup needed — the workflow ships with the repo and runs automatically when the first PR is opened. Skip this step.
+Conventional Commits are validated on every PR by `.github/workflows/commit-lint.yml` (`wagoid/commitlint-github-action`). No setup needed — the workflow ships with the repo and runs automatically when the first PR is opened.
 
 ### 2.7 — Branch protection on `main` (WARN-ONLY)
 
@@ -523,7 +523,7 @@ If they answer yes:
 
 4. After the deploy, print the staging worker URL (visible in the wrangler output) so the user can verify it loads.
 
-If the deploy fails, halt and surface the error — most failures here are missing values in the root `.env` (URL, PROJECT_NAME) needed at build time, or the new app's `wrangler.jsonc` not having the staging KV ID populated (Step 4 should have written it; if a fresh app was generated _after_ Step 4 ran, its `wrangler.jsonc` came from the template which already has the right ID — so this should not happen).
+If the deploy fails, halt and surface the error — most failures here are missing values in the root `.env` (URL, PROJECT*NAME) needed at build time, or the new app's `wrangler.jsonc` not having the staging KV ID populated (Step 4 should have written it; if a fresh app was generated \_after* Step 4 ran, its `wrangler.jsonc` came from the template which already has the right ID — so this should not happen).
 
 ## Step 6 — Services loop
 

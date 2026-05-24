@@ -8,7 +8,7 @@ Two workflows split the deploy surface — staging is automatic, production is i
 
 1. Computes affected projects via `nx affected`.
 2. Finds the originating PR (so the deploy result lands as a PR comment).
-3. Runs `terraform apply` → `drizzle-kit migrate` → `wrangler deploy` for each affected project, plus `config:deploy-config` if `config` was affected.
+3. For each affected project: `terraform apply` → `drizzle-kit migrate` (Drizzle services only — `services/auth`, `services/rest-api`) → `wrangler deploy`. Plus `config:deploy-config` if `config` was affected.
 
 Pushes to the PR (i.e. while the PR is open against `main`) also trigger the workflow so it shows up in the PR's Checks tab — but the `deploy` job itself is gated to push events, so PRs don't actually deploy anything.
 
