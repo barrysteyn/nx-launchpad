@@ -30,6 +30,7 @@ jobs:
       needs_java: ${{ steps.affected.outputs.needs_java }}
       needs_maven: ${{ steps.affected.outputs.needs_maven }}
       summary_md: ${{ steps.affected.outputs.summary_md }}
+      config_affected: ${{ steps.config_affected.outputs.affected }}
     defaults:
       run:
         shell: bash
@@ -192,8 +193,27 @@ jobs:
       pull-requests: write
       contents: read
     steps:
+      # Compose the comment body from the plan job's summary, appending a
+      # config-deploy callout when applicable. The summary's "Affected, no
+      # `deploy` target" section would otherwise hide that config actually
+      # deploys (via `deploy-config`, not `deploy`).
+      - name: Compose comment body
+        id: compose
+        run: |
+          {
+            echo 'body<<COMMENT_EOF'
+            cat <<'SUMMARY_EOF'
+          ${{ needs.plan.outputs.summary_md }}
+          SUMMARY_EOF
+            if [[ '${{ needs.plan.outputs.config_affected }}' == 'true' ]]; then
+              echo
+              echo '> 🔧 **`config` will deploy on merge** via the `deploy-config` target (separate from the `deploy` target list above).'
+            fi
+            echo 'COMMENT_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Comment affected projects on PR
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: nx-affected
-          message: ${{ needs.plan.outputs.summary_md }}
+          message: ${{ steps.compose.outputs.body }}
