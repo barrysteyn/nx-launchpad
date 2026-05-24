@@ -55,6 +55,15 @@ jobs:
 
       - uses: nrwl/nx-set-shas@v4
 
+      - name: Check if config is affected
+        id: config_affected
+        run: |
+          if npx nx show projects --affected --json | jq -e 'contains(["config"])' > /dev/null 2>&1; then
+            echo "affected=true" >> $GITHUB_OUTPUT
+          else
+            echo "affected=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Compute affected projects + summary
         id: affected
         uses: ./.github/actions/nx-affected
@@ -65,6 +74,17 @@ jobs:
           # deploy, and seeing both halves at a glance is more useful than
           # a flat list under a "deploy targets" heading.
           split_by_target: deploy
+
+      # config deploys via `deploy-config`, not `deploy`, so it's invisible to
+      # the `split_by_target: deploy` filter above. Surface it explicitly when
+      # affected, so reviewers see at-a-glance that merging this PR will redeploy config.
+      - name: Surface config-deploy in summary
+        if: steps.config_affected.outputs.affected == 'true'
+        run: |
+          {
+            echo ''
+            echo '> 🔧 **`config` will deploy on merge** via the `deploy-config` target (separate from the `deploy` target list above).'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   ci:
     name: Lint, Format, Test & Build
