@@ -123,8 +123,9 @@ jobs:
       # drizzle preflights (db-check, db-schema-fresh). Projects that don't
       # expose a target are skipped silently by `nx affected`.
       - name: Tier 1 — static checks
+        # --maxParallel=4 matches the 4-core GitHub Ubuntu runner.
         run: |
-          npx nx affected -t lint format test build tf-fmt tf-validate db-check db-schema-fresh --parallel --maxParallel=2
+          npx nx affected -t lint format test build tf-fmt tf-validate db-check db-schema-fresh --parallel --maxParallel=4
 
       # ── Tier 2: terraform plan against staging (read-only) ─────────────
       # Catches drift, force-replace markers, and provider errors before
