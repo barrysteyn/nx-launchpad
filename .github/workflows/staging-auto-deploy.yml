@@ -78,6 +78,11 @@ jobs:
         id: affected
         uses: ./.github/actions/nx-affected
         with:
+          # Filter to projects that actually expose a `deploy` target.
+          # `config` deploys via `deploy-config` (handled by the separate
+          # `Deploy config` step gated on `config_affected`); it does NOT
+          # belong in this list. Libs/utilities are excluded entirely.
+          nx_command: 'npx nx show projects --affected --with-target deploy --json'
           summary_title: '## 🚀 Nx deploy targets'
 
   find-pr:
@@ -121,8 +126,11 @@ jobs:
     name: deploy (${{ needs.plan.outputs.environment }})
     needs: plan
     # Gated to push events so PR triggers exercise plan/find-pr only —
-    # no real deploy fires on a PR.
-    if: needs.plan.outputs.count != '0' && github.event_name == 'push'
+    # no real deploy fires on a PR. The OR on config_affected covers the
+    # case where only `config` is affected: it has no `deploy` target
+    # (deploys via `deploy-config`), so `count` would be 0 even though
+    # the deploy job's `Deploy config` step has real work to do.
+    if: (needs.plan.outputs.count != '0' || needs.plan.outputs.config_affected == 'true') && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: ${{ needs.plan.outputs.environment }}
     env:

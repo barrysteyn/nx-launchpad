@@ -1,48 +1,52 @@
-name: "Nx affected projects summary"
-description: "Computes Nx affected projects, emits outputs per project, writes Step Summary, and outputs markdown for PR comments."
+name: 'Nx affected projects summary'
+description: 'Computes Nx affected projects, emits outputs per project, writes Step Summary, and outputs markdown for PR comments.'
 
 inputs:
   nx_command:
-    description: "Command that outputs a JSON array of affected project names"
+    description: 'Command that outputs a JSON array of affected project names'
     required: false
-    default: "npx nx show projects --affected --json"
+    default: 'npx nx show projects --affected --json'
   require_shas:
-    description: "Fail if NX_BASE/NX_HEAD are not set (recommended)."
+    description: 'Fail if NX_BASE/NX_HEAD are not set (recommended).'
     required: false
-    default: "true"
+    default: 'true'
   summary_title:
-    description: "Markdown heading/title to use in the summary output"
+    description: 'Markdown heading/title to use in the summary output'
     required: false
-    default: "## 🧭 Affected projects"
+    default: '## 🧭 Affected projects'
+  split_by_target:
+    description: "If set to a target name (e.g. 'deploy'), the summary splits affected projects into two sections: 'Will deploy' (projects exposing that target) and 'Affected, not deployed'. Does not affect the count/json/matrix outputs."
+    required: false
+    default: ''
 
 outputs:
   count:
-    description: "Number of affected projects"
+    description: 'Number of affected projects'
     value: ${{ steps.affected.outputs.count }}
   json:
-    description: "JSON array of affected projects"
+    description: 'JSON array of affected projects'
     value: ${{ steps.affected.outputs.json }}
   csv:
-    description: "Comma-separated list of affected projects"
+    description: 'Comma-separated list of affected projects'
     value: ${{ steps.affected.outputs.csv }}
   matrix_json:
-    description: "JSON array of objects for GitHub Actions matrix/planning"
+    description: 'JSON array of objects for GitHub Actions matrix/planning'
     value: ${{ steps.affected.outputs.matrix_json }}
   needs_python_uv:
-    description: "Whether any affected project requires Python and uv"
+    description: 'Whether any affected project requires Python and uv'
     value: ${{ steps.affected.outputs.needs_python_uv }}
   needs_java:
-    description: "Whether any affected project requires Java"
+    description: 'Whether any affected project requires Java'
     value: ${{ steps.affected.outputs.needs_java }}
   needs_maven:
-    description: "Whether any affected project requires Maven"
+    description: 'Whether any affected project requires Maven'
     value: ${{ steps.affected.outputs.needs_maven }}
   summary_md:
-    description: "Markdown summary (suitable for GITHUB_STEP_SUMMARY or PR comments)"
+    description: 'Markdown summary (suitable for GITHUB_STEP_SUMMARY or PR comments)'
     value: ${{ steps.affected.outputs.summary_md }}
 
 runs:
-  using: "composite"
+  using: 'composite'
   steps:
     - name: Show and calculate affected projects
       id: affected
@@ -92,6 +96,8 @@ runs:
         needs_java=false
         needs_maven=false
 
+        SPLIT_TARGET="${{ inputs.split_by_target }}"
+
         if [ "$count" -gt 0 ]; then
           while IFS= read -r proj; do
             [ -n "$proj" ] || continue
@@ -109,11 +115,20 @@ runs:
                 ;;
             esac
 
+            # If split_by_target is set, record whether the project has it.
+            # Absent split_by_target → record false; the summary won't read it.
+            if [ -n "$SPLIT_TARGET" ]; then
+              HAS_TARGET="$(echo "$PROJECT_JSON" | jq -r --arg t "$SPLIT_TARGET" 'if (.targets[$t] // null) then "true" else "false" end')"
+            else
+              HAS_TARGET="false"
+            fi
+
             tmp="$(mktemp)"
             jq \
               --arg project "$proj" \
               --arg profile "$PROFILE" \
-              '. + [{project: $project, profile: $profile}]' \
+              --argjson has_target "$HAS_TARGET" \
+              '. + [{project: $project, profile: $profile, has_target: $has_target}]' \
               "$MATRIX_FILE" > "$tmp"
             mv "$tmp" "$MATRIX_FILE"
           done < <(echo "$AFFECTED" | jq -r '.[]')
@@ -121,16 +136,42 @@ runs:
 
         MATRIX_JSON="$(cat "$MATRIX_FILE")"
 
+        # Pretty-format the profile name (e.g. "python-uv" → "Python Uv") inside jq.
+        FMT_PROFILE='if . == "default" then "Node/JavaScript" else (gsub("-"; " ") | split(" ") | map(. as $w | ($w[0:1] | ascii_upcase) + $w[1:]) | join(" ")) end'
+
         SUMMARY_FILE="$(mktemp)"
         {
           echo "${{ inputs.summary_title }}"
           echo
-          echo "**Count:** $count"
-          echo
           if [ "$count" -eq 0 ]; then
+            echo "**Count:** $count"
+            echo
             echo "_No affected projects._"
+          elif [ -n "$SPLIT_TARGET" ]; then
+            DEPLOY_LIST="$(echo "$MATRIX_JSON" | jq "[.[] | select(.has_target)]")"
+            OTHER_LIST="$(echo "$MATRIX_JSON" | jq "[.[] | select(.has_target | not)]")"
+            DEPLOY_COUNT="$(echo "$DEPLOY_LIST" | jq 'length')"
+            OTHER_COUNT="$(echo "$OTHER_LIST" | jq 'length')"
+
+            echo "**Total affected:** $count · **Will run \`$SPLIT_TARGET\`:** $DEPLOY_COUNT · **Affected only:** $OTHER_COUNT"
+            echo
+
+            if [ "$DEPLOY_COUNT" -gt 0 ]; then
+              echo "### 🚀 Will run \`$SPLIT_TARGET\` ($DEPLOY_COUNT)"
+              echo
+              echo "$DEPLOY_LIST" | jq -r ".[] | \"- 🚀 **\(.project)** (\`\(.profile | $FMT_PROFILE)\`) \""
+              echo
+            fi
+
+            if [ "$OTHER_COUNT" -gt 0 ]; then
+              echo "### 📦 Affected, no \`$SPLIT_TARGET\` target ($OTHER_COUNT)"
+              echo
+              echo "$OTHER_LIST" | jq -r ".[] | \"- 📦 **\(.project)** (\`\(.profile | $FMT_PROFILE)\`) \""
+            fi
           else
-            echo "$MATRIX_JSON" | jq -r '.[] | "- ✅ **\(.project)** (`\(.profile | if . == "default" then "Node/JavaScript" else (gsub("-"; " ") | split(" ") | map(. as $w | ($w[0:1] | ascii_upcase) + $w[1:]) | join(" ")) end)`) "' 2>/dev/null \
+            echo "**Count:** $count"
+            echo
+            echo "$MATRIX_JSON" | jq -r ".[] | \"- ✅ **\(.project)** (\`\(.profile | $FMT_PROFILE)\`) \"" 2>/dev/null \
               || echo "$AFFECTED" | jq -r '.[] | "- ✅ **\(.)**"'
           fi
         } > "$SUMMARY_FILE"
