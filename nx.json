@@ -20,14 +20,14 @@
     "deploy": {
       "configurations": {
         "preview": {
-          "command": "echo 'Project does not deploy in preview — preview is reserved for app-level Cloudflare Workers, not shared services or non-CF projects.'"
+          "command": "echo 'Project does not deploy in preview'"
         }
       }
     },
     "deploy-dry-run": {
       "configurations": {
         "preview": {
-          "command": "echo 'Project does not deploy in preview — preview is reserved for app-level Cloudflare Workers, not shared services or non-CF projects.'"
+          "command": "echo 'Project does not deploy in preview'"
         }
       }
     },
