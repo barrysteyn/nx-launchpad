@@ -3,7 +3,7 @@ Tear down all staging cloud resources provisioned by /onboard. Used by the test 
 ## What this skill does NOT do
 
 - Does **not** uninstall Homebrew, Volta, Node, uv, Maven, Java, or VSCode extensions.
-- Does **not** clear GitHub Secrets, Variables, branch protection, or the Cocogitto bot.
+- Does **not** clear GitHub Secrets, Variables, or branch protection.
 - Does **not** delete the S3 bucket holding Terraform state.
 - Does **not** modify `~/.gitconfig` or repo-local git settings.
 
@@ -257,6 +257,7 @@ done
 ```
 
 Notes:
+
 - If a file has no `env.staging.kv_namespaces` or no `env.production.kv_namespaces` (e.g. the astro generator template, which is static-assets-only), the jq query returns empty and that env is skipped — no false replacements.
 - The sed pattern matches the exact captured ID value, so if two files contain the same real ID (the normal case), both get reset in a single pass without interference.
 - After this step, `git diff` should show every formerly-hardcoded wrangler.jsonc reverted to placeholders.

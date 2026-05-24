@@ -34,7 +34,19 @@ Examples:
 - `chore: update nx and package dependencies`
 - `docs: update README with setup instructions`
 
-This is required for the GitHub PR checks to pass.
+This is required for the GitHub PR checks to pass — `.github/workflows/commit-lint.yml` validates every commit in a PR against `@commitlint/config-conventional`.
+
+### Merging branches
+
+When asked to merge a branch (locally via `git merge`, or by merging a GitHub PR), the resulting commit(s) on `main` must also be conventional:
+
+- **Local `git merge`** — never use the default "Merge branch 'X'" message. Either:
+  - `git merge --squash` then craft a conventional commit (`git commit -m "<type>(<scope>): <description>"`), or
+  - `git rebase` to preserve individual commits (each must already be conventional), or
+  - `git merge -m "<type>(<scope>): <description>"` to provide an explicit conventional message inline.
+- **GitHub PR merge** — prefer squash-merge (the PR title becomes the commit message) or rebase-merge (preserves individual commits). Avoid "Create a merge commit" unless you set a conventional message.
+
+The Commit Lint workflow will reject any non-conventional commit that lands on a PR — including a merge commit with a default message — so verify the message before pushing.
 
 ## Project CI Profile (`project.json` convention)
 

@@ -11,6 +11,7 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 ---
 
 > [!IMPORTANT]
+>
 > ### One-Time Setup — Delete This Section When Done
 >
 > **Recommended (macOS only):** run `/onboard` in Claude Code from the repo root. The skill installs dev tooling, verifies prerequisites, deploys staging config, optionally generates a static site, and offers to enable services. If you're a contributor joining an already-onboarded fork, run `/dev-onboard` instead — it only sets up the local dev environment (tooling install + git config + husky).
@@ -18,9 +19,6 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 > Without Claude Code, complete each step below after forking this repo, then **delete this entire callout block** before your first real commit.
 >
 > - [ ] **Bootstrap dev tooling**: `bash scripts/setup.sh` (set `INSTALL_JAVA=true` if you need Java)
->
-> - [ ] **Install the [Cocogitto bot](https://github.com/cocogitto/cocogitto-bot) GitHub App** — enforces Conventional Commits on all PRs.
->
 > - [ ] **Bootstrap Terraform remote state** — create an S3 bucket for Terraform state in your AWS account (one-time per account):
 >   ```bash
 >   aws s3api create-bucket --bucket your-bucket-name --region us-east-1
@@ -28,7 +26,6 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 >     --versioning-configuration Status=Enabled
 >   ```
 >   Replace the `<placeholder-bucket>` value in `libs/infra/terraform/backend.hcl` with your new bucket name. The file is committed but protected from upstream overwrites by a `merge=ours` rule in `.gitattributes` (registered automatically by `scripts/setup.sh`). `/onboard` Step 2.5 handles this automatically.
->
 > - [ ] **Add to your root `.env` file** (copy from `.env.example`):
 >   ```bash
 >   PROJECT_NAME=your-project-name      # namespaces all AWS + Cloudflare resources — choose a short unique name
@@ -40,17 +37,16 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 >   CLOUDFLARE_ACCOUNT_ID=your-account-id  # Cloudflare dashboard → right-hand sidebar
 >   ```
 >   Your Cloudflare API token needs Account-scoped permissions: `Workers Scripts: Edit`, `Workers KV Storage: Edit`, and `D1: Edit` (the last only if you opt into auth). Add Zone-scoped `Workers Routes: Edit` and `DNS: Edit` only if using custom domains.
->
 > - [ ] **Add to GitHub Secrets and Variables** (Settings → Secrets and variables → Actions):
 >
->   | Name | Type |
->   |---|---|
->   | `AWS_ACCESS_KEY_ID` | Secret |
->   | `AWS_SECRET_ACCESS_KEY` | Secret |
->   | `CLOUDFLARE_API_TOKEN` | Secret |
->   | `CLOUDFLARE_ACCOUNT_ID` | Secret |
->   | `PROJECT_NAME` | Variable |
->   | `URL` | Variable |
+>   | Name                    | Type     |
+>   | ----------------------- | -------- |
+>   | `AWS_ACCESS_KEY_ID`     | Secret   |
+>   | `AWS_SECRET_ACCESS_KEY` | Secret   |
+>   | `CLOUDFLARE_API_TOKEN`  | Secret   |
+>   | `CLOUDFLARE_ACCOUNT_ID` | Secret   |
+>   | `PROJECT_NAME`          | Variable |
+>   | `URL`                   | Variable |
 >
 > - [ ] **Deploy config to staging and production** — this runs Terraform to create the shared Cloudflare KV namespaces and DynamoDB tables that every app binds to for config:
 >   ```bash
@@ -58,13 +54,11 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 >   npx nx run config:deploy-config:production
 >   ```
 >   Complete the `.env` and GitHub Secrets steps above before running these. Each command applies Terraform (creating the KV namespace + DynamoDB table) and seeds it with your resolved config.
->
 > - [ ] **Hardcode the KV namespace IDs** — after the deploys above succeed, run:
 >   ```bash
 >   npx wrangler kv namespace list
 >   ```
 >   Note the IDs for `${PROJECT_NAME}-staging-config` and `${PROJECT_NAME}-production-config`, then update the `env.staging.kv_namespaces[0].id` and `env.production.kv_namespaces[0].id` fields in every `wrangler.jsonc` (apps, services, and the generator templates under `tools/generators/*/files/wrangler.jsonc__tmpl__`).
->
 > - [ ] **Set up repo-local git config**:
 >   ```bash
 >   git config pull.rebase true
@@ -72,8 +66,7 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 >   git config user.name "Your Name"
 >   git config user.email "you@example.com"
 >   ```
->
-> - [ ] **(Optional) Enable branch protection on `main`** — in *Settings → Branches → Branch protection rules*, add a rule for `main` and enable **"Require branches to be up to date before merging"**. Requires a paid GitHub plan for private repos.
+> - [ ] **(Optional) Enable branch protection on `main`** — in _Settings → Branches → Branch protection rules_, add a rule for `main` and enable **"Require branches to be up to date before merging"**. Requires a paid GitHub plan for private repos.
 
 ---
 
@@ -110,9 +103,9 @@ Services in `services/` are opt-in (listed in `.nxignore`). Setup is one command
 /setup-rest-api-service       # auto-mounting REST API + Drizzle + Neon
 ```
 
-| Service | What it is | Docs |
-|---|---|---|
-| `services/auth` | better-auth — sign-up, login, magic links, API keys, JWKS | [README](services/auth/README.md) |
+| Service             | What it is                                                      | Docs                                  |
+| ------------------- | --------------------------------------------------------------- | ------------------------------------- |
+| `services/auth`     | better-auth — sign-up, login, magic links, API keys, JWKS       | [README](services/auth/README.md)     |
 | `services/rest-api` | Hono REST API with file-system routing + Drizzle CRUD generator | [README](services/rest-api/README.md) |
 
 ---
