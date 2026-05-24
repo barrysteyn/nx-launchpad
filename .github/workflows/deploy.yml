@@ -6,6 +6,11 @@ on:
     branches:
       - main
       - production
+  # PR trigger so the workflow run is visible in the PR's Checks tab.
+  # The `deploy` job is gated to `github.event_name == 'push'` so PRs only
+  # exercise the plan/find-pr machinery — no real deploy fires on a PR.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
@@ -145,7 +150,9 @@ jobs:
   deploy:
     name: deploy (${{ needs.plan.outputs.environment }})
     needs: plan
-    if: needs.plan.outputs.count != '0'
+    # Gated to push events so PR triggers exercise plan/find-pr only —
+    # no real deploy fires on a PR.
+    if: needs.plan.outputs.count != '0' && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: ${{ needs.plan.outputs.environment }}
     env:
