@@ -1,29 +1,16 @@
-name: Deploy
-run-name: "Deploy to ${{ github.event.inputs.environment || (github.ref == 'refs/heads/production' && 'production' || 'staging') }} [${{ github.event.inputs.app || 'all affected' }}] by @${{ github.actor }}"
+name: Staging Auto-Deploy
+run-name: 'Staging deploy by @${{ github.actor }}'
 
+# Auto-deploy to staging on merge to main. PR triggers run the same workflow
+# (gated to plan/find-pr only — no actual deploy) so the deploy workflow
+# appears in PR Checks while the PR is open. Production deploys are
+# intentionally NOT triggered here — use the `Manual Deploy` workflow
+# (workflow_dispatch) for production releases.
 on:
   push:
-    branches:
-      - main
-      - production
-  # PR trigger so the workflow run is visible in the PR's Checks tab.
-  # The `deploy` job is gated to `github.event_name == 'push'` so PRs only
-  # exercise the plan/find-pr machinery — no real deploy fires on a PR.
+    branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Environment to deploy to'
-        required: true
-        type: choice
-        options:
-          - staging
-          - production
-      app:
-        description: 'App to deploy (leave blank to deploy all affected apps)'
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -83,36 +70,19 @@ jobs:
             echo "affected=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Determine deploy environment
+      - name: Set deploy environment
         id: config
-        run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == "refs/heads/production" ]]; then
-            echo "environment=production" >> $GITHUB_OUTPUT
-          else
-            echo "environment=staging" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Determine nx command
-        id: nx_cmd
-        run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.app }}" ]]; then
-            echo "command=printf '[\"${{ github.event.inputs.app }}\"]'" >> $GITHUB_OUTPUT
-          else
-            echo "command=npx nx show projects --affected --json" >> $GITHUB_OUTPUT
-          fi
+        run: echo "environment=staging" >> $GITHUB_OUTPUT
 
       - name: Compute deploy targets
         id: affected
         uses: ./.github/actions/nx-affected
         with:
-          nx_command: ${{ steps.nx_cmd.outputs.command }}
           summary_title: '## 🚀 Nx deploy targets'
 
   find-pr:
     name: Find originating PR
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -221,7 +191,7 @@ jobs:
           enable-cache: true
 
       - name: Deploy config
-        if: needs.plan.outputs.config_affected == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.app == 'config')
+        if: needs.plan.outputs.config_affected == 'true'
         timeout-minutes: 15
         uses: ./.github/actions/nx-run-and-record
         with:
@@ -229,17 +199,7 @@ jobs:
           target: deploy-config
           configuration: ${{ needs.plan.outputs.environment }}
 
-      - name: Deploy single app
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.app != '' && github.event.inputs.app != 'config'
-        timeout-minutes: 30
-        uses: ./.github/actions/nx-run-and-record
-        with:
-          projects: '["${{ github.event.inputs.app }}"]'
-          target: deploy
-          configuration: ${{ needs.plan.outputs.environment }}
-
       - name: Deploy all affected
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.app == ''
         timeout-minutes: 30
         uses: ./.github/actions/nx-run-and-record
         with:
