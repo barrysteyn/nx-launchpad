@@ -93,6 +93,20 @@
         }
       }
     },
+    "db-studio": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "staging": {
+          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit studio"
+        },
+        "production": {
+          "command": "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit studio"
+        }
+      }
+    },
     "tf-fmt": {
       "executor": "nx:run-commands",
       "options": {
