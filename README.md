@@ -119,7 +119,7 @@ npx nx run <project>:typecheck              # tsc
 npx nx run <project>:deploy:staging         # ad-hoc deploy
 ```
 
-CI auto-deploys affected projects — push to `main` for staging, push to `production` for production. See [DEPLOYMENTS](docs/DEPLOYMENTS.md) for the full pipeline.
+CI auto-deploys affected projects to staging on every push to `main`. Production deploys are intentionally manual — run the **Manual Deploy** workflow from the Actions tab. See [DEPLOYMENTS](docs/DEPLOYMENTS.md) for the full pipeline.
 
 ---
 

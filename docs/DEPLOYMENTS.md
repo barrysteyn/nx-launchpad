@@ -1,39 +1,49 @@
 # Deployments
 
-The deploy workflow (`.github/workflows/deploy.yml`) detects affected projects and deploys only what changed.
+Two workflows split the deploy surface — staging is automatic, production is intentional.
 
-## Automatic deploys
+## Automatic: staging
 
-| Branch | Environment |
-|---|---|
-| `main` | staging |
-| `production` | production |
+`.github/workflows/staging-auto-deploy.yml` runs on every push to `main`. It:
 
-Every push to one of these branches runs `nx affected` over the touched commits, builds the projects whose source changed (or whose dependencies changed), and deploys them to the matching environment. No manual trigger needed.
+1. Computes affected projects via `nx affected`.
+2. Finds the originating PR (so the deploy result lands as a PR comment).
+3. Runs `terraform apply` → `drizzle-kit migrate` → `wrangler deploy` for each affected project, plus `config:deploy-config` if `config` was affected.
 
-## Manual deploys
+Pushes to the PR (i.e. while the PR is open against `main`) also trigger the workflow so it shows up in the PR's Checks tab — but the `deploy` job itself is gated to push events, so PRs don't actually deploy anything.
 
-Trigger from the **Actions** tab in GitHub. You will be prompted for an environment (`staging` or `production`) and an optional app name — leave blank to deploy all affected apps.
+## Manual: staging or production
 
-## Force-redeploying outside of CI
+`.github/workflows/manual-deploy.yml` runs via **Actions → Manual Deploy → Run workflow**. Inputs:
 
-CI uses `nx affected`, which only deploys projects touched by recent changes. This is the right default — use it always.
+| Input         | Required | What                                                                  |
+| ------------- | -------- | --------------------------------------------------------------------- |
+| `environment` | Yes      | `staging` or `production`.                                            |
+| `app`         | No       | Single app/project name. Leave blank to deploy all affected projects. |
 
-There are three situations where you might need to bypass it and deploy manually:
+This is the **only** path to production — there is no `push: production` auto-trigger. Use it for:
 
-- **After a dependency upgrade** — `affected` does not treat `package.json` changes as a trigger (by design), so a package bump won't auto-redeploy apps.
-- **First deploy of a fresh repo** — no previous commit to diff against.
-- **Recovering a broken environment** — staging is in a bad state and you want to force everything back to a known good state.
+- Deploying to production after a successful staging deploy.
+- Re-deploying a single app (e.g. after a `package.json` dep bump, which `nx affected` doesn't see).
+- Recovering a broken environment ("force redeploy this one app").
 
-In those cases, deploy specific apps directly:
+## Local ad-hoc deploys
 
-```bash
-npx nx run <app-name>:deploy:staging
-npx nx run <app-name>:deploy:production
-```
-
-Or redeploy everything at once (use sparingly):
+For one-off testing without going through CI:
 
 ```bash
-npx nx run-many -t deploy --configuration=staging
+npx nx run <project>:deploy:staging
+npx nx run <project>:deploy:production
 ```
+
+Requires the same secrets (`CLOUDFLARE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `NEON_API_KEY`, …) to be set in your local shell or in `.env`. Less safe than the Manual Deploy workflow (no audit trail, no environment protection rules); prefer the workflow for production.
+
+## PR preflight (no actual deploy)
+
+Before the deploy chain ever runs in earnest, `.github/workflows/ci-lint_build_test.yml` exercises non-destructive equivalents on every PR:
+
+- Tier 1: `lint`, `format`, `test`, `build`, `tf-fmt`, `tf-validate`, `db-check`, `db-schema-fresh`.
+- Tier 2: `tf-plan:staging` against the real cloud state (read-only).
+- Tier 3: `wrangler deploy --dry-run -e staging`.
+
+Failures here block the PR before staging ever sees the change. See [CLAUDE.md → CI Preflight Checks](../CLAUDE.md#ci-preflight-checks) for the full target table.
