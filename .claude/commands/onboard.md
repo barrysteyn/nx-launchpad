@@ -1,7 +1,7 @@
 End-to-end onboarding for a fresh fork of this repo. Walks through dev-tooling install, cloud prereq verification, staging-only config deploy, KV namespace ID hardcoding, optional static-site generation, optional service enablement, and README cleanup. Re-runnable; staging only — production deploys go through CI/CD.
 
 > **Platform:** macOS only. The script invoked in Step 1 assumes Homebrew.
-> **Scope:** staging only. Production deploys happen automatically when commits land on `main` (staging) and the `production` branch (production).
+> **Scope:** staging only. Production deploys are intentionally manual — run the **Manual Deploy** workflow from the Actions tab (see `docs/DEPLOYMENTS.md`).
 
 Follow these steps in order. Halt loudly on a failed prereq — never silently skip.
 
@@ -683,9 +683,9 @@ Onboarding complete. You're on branch `onboarding-and-setup`.
 
 Next:
   • Merge the branch to main: open a PR or rebase locally.
-  • Staging deploys run automatically on merge to main; production
-    deploys run on merge to the `production` branch. The skill never
-    touches production.
+  • Staging deploys run automatically on merge to main. Production
+    deploys are manual — run the **Manual Deploy** workflow from the
+    Actions tab. The skill never touches production.
 
 For everything else (adding services, adding apps, re-running
 onboarding, resetting staging for a test run), see the
