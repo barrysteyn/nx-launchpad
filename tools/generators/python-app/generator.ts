@@ -1,9 +1,17 @@
-import { addProjectConfiguration, formatFiles, generateFiles, Tree } from '@nx/devkit';
+import {
+  addProjectConfiguration,
+  formatFiles,
+  generateFiles,
+  Tree,
+} from '@nx/devkit';
 import { execSync } from 'child_process';
 import * as path from 'path';
 import type { PythonAppGeneratorSchema } from './schema';
 
-export async function pythonAppGenerator(tree: Tree, options: PythonAppGeneratorSchema) {
+export async function pythonAppGenerator(
+  tree: Tree,
+  options: PythonAppGeneratorSchema,
+) {
   const appName = options.name;
   const moduleName = appName.replace(/-/g, '_');
   const appDir = `apps/${appName}`;
@@ -41,7 +49,12 @@ export async function pythonAppGenerator(tree: Tree, options: PythonAppGenerator
   generateFiles(tree, path.join(__dirname, 'files'), appDir, templateVars);
 
   if (includeInfra && infrastructureType === 'lambda') {
-    generateFiles(tree, path.join(__dirname, 'files-infra-lambda'), appDir, templateVars);
+    generateFiles(
+      tree,
+      path.join(__dirname, 'files-infra-lambda'),
+      appDir,
+      templateVars,
+    );
   }
 
   await formatFiles(tree);
@@ -62,7 +75,10 @@ function buildBaseTargets(appName: string) {
     },
     format: {
       executor: 'nx:run-commands',
-      options: { command: 'uv run ruff format --check .', cwd: '{projectRoot}' },
+      options: {
+        command: 'uv run ruff format --check .',
+        cwd: '{projectRoot}',
+      },
     },
     test: {
       executor: 'nx:run-commands',
@@ -71,7 +87,8 @@ function buildBaseTargets(appName: string) {
     build: {
       executor: 'nx:run-commands',
       options: {
-        command: 'uv export --no-dev --no-hashes --no-emit-project -o requirements.txt',
+        command:
+          'uv export --no-dev --no-hashes --no-emit-project -o requirements.txt',
         cwd: '{projectRoot}',
       },
       configurations: {
@@ -89,10 +106,14 @@ function buildInfraTargets() {
   return {
     'tf-fmt': {
       executor: 'nx:run-commands',
-      options: { command: 'terraform fmt -recursive', cwd: '{projectRoot}/infra' },
+      options: {
+        command: 'terraform fmt -recursive',
+        cwd: '{projectRoot}/infra',
+      },
     },
     'tf-init': {
       executor: 'nx:run-commands',
+      cache: false,
       configurations: {
         staging: {
           command:
@@ -129,18 +150,34 @@ function buildInfraTargets() {
     },
     'tf-plan': {
       executor: 'nx:run-commands',
-      dependsOn: ['build'],
+      dependsOn: ['build', 'tf-init'],
       configurations: {
-        staging: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan', cwd: '{projectRoot}/infra/environments/staging' },
-        production: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan', cwd: '{projectRoot}/infra/environments/production' },
+        staging: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan',
+          cwd: '{projectRoot}/infra/environments/staging',
+        },
+        production: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan',
+          cwd: '{projectRoot}/infra/environments/production',
+        },
       },
     },
     'tf-apply': {
       executor: 'nx:run-commands',
-      dependsOn: ['build'],
+      dependsOn: ['build', 'tf-init'],
       configurations: {
-        staging: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply -auto-approve', cwd: '{projectRoot}/infra/environments/staging' },
-        production: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply -auto-approve', cwd: '{projectRoot}/infra/environments/production' },
+        staging: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply -auto-approve',
+          cwd: '{projectRoot}/infra/environments/staging',
+        },
+        production: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply -auto-approve',
+          cwd: '{projectRoot}/infra/environments/production',
+        },
       },
     },
     deploy: {

@@ -44,6 +44,7 @@
     },
     "tf-init": {
       "executor": "nx:run-commands",
+      "cache": false,
       "configurations": {
         "staging": {
           "command": "terraform -chdir={projectRoot}/infra/environments/staging init -backend-config=../../../../libs/infra/terraform/backend.hcl"
@@ -78,6 +79,7 @@
     },
     "tf-plan": {
       "executor": "nx:run-commands",
+      "dependsOn": ["tf-init"],
       "configurations": {
         "staging": {
           "command": "TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=staging TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN terraform plan",

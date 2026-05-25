@@ -1,9 +1,17 @@
-import { addProjectConfiguration, formatFiles, generateFiles, Tree } from '@nx/devkit';
+import {
+  addProjectConfiguration,
+  formatFiles,
+  generateFiles,
+  Tree,
+} from '@nx/devkit';
 import { execSync } from 'child_process';
 import * as path from 'path';
 import type { NodeAppGeneratorSchema } from './schema';
 
-export async function nodeAppGenerator(tree: Tree, options: NodeAppGeneratorSchema) {
+export async function nodeAppGenerator(
+  tree: Tree,
+  options: NodeAppGeneratorSchema,
+) {
   const appName = options.name;
   const appDir = `apps/${appName}`;
   const description = options.description ?? `${appName} application`;
@@ -32,7 +40,12 @@ export async function nodeAppGenerator(tree: Tree, options: NodeAppGeneratorSche
   generateFiles(tree, path.join(__dirname, 'files'), appDir, templateVars);
 
   if (includeInfra) {
-    generateFiles(tree, path.join(__dirname, 'files-infra-lambda'), appDir, templateVars);
+    generateFiles(
+      tree,
+      path.join(__dirname, 'files-infra-lambda'),
+      appDir,
+      templateVars,
+    );
   }
 
   await formatFiles(tree);
@@ -65,7 +78,11 @@ function buildBaseTargets() {
     },
     build: {
       executor: 'nx:run-commands',
-      options: { command: 'npx esbuild src/main.ts --bundle --platform=node --target=node22 --outfile=dist/main.js --external:@aws-sdk/* --external:@smithy/*', cwd: '{projectRoot}' },
+      options: {
+        command:
+          'npx esbuild src/main.ts --bundle --platform=node --target=node22 --outfile=dist/main.js --external:@aws-sdk/* --external:@smithy/*',
+        cwd: '{projectRoot}',
+      },
       configurations: {
         preview: { command: "echo 'No preview build for Node CLI apps'" },
       },
@@ -82,10 +99,14 @@ function buildInfraTargets() {
   return {
     'tf-fmt': {
       executor: 'nx:run-commands',
-      options: { command: 'terraform fmt -recursive', cwd: '{projectRoot}/infra' },
+      options: {
+        command: 'terraform fmt -recursive',
+        cwd: '{projectRoot}/infra',
+      },
     },
     'tf-init': {
       executor: 'nx:run-commands',
+      cache: false,
       configurations: {
         staging: {
           command:
@@ -122,18 +143,34 @@ function buildInfraTargets() {
     },
     'tf-plan': {
       executor: 'nx:run-commands',
-      dependsOn: ['build'],
+      dependsOn: ['build', 'tf-init'],
       configurations: {
-        staging: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan', cwd: '{projectRoot}/infra/environments/staging' },
-        production: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan', cwd: '{projectRoot}/infra/environments/production' },
+        staging: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan',
+          cwd: '{projectRoot}/infra/environments/staging',
+        },
+        production: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform plan',
+          cwd: '{projectRoot}/infra/environments/production',
+        },
       },
     },
     'tf-apply': {
       executor: 'nx:run-commands',
-      dependsOn: ['build'],
+      dependsOn: ['build', 'tf-init'],
       configurations: {
-        staging: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply', cwd: '{projectRoot}/infra/environments/staging' },
-        production: { command: 'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply', cwd: '{projectRoot}/infra/environments/production' },
+        staging: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply',
+          cwd: '{projectRoot}/infra/environments/staging',
+        },
+        production: {
+          command:
+            'TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT terraform apply',
+          cwd: '{projectRoot}/infra/environments/production',
+        },
       },
     },
     deploy: {
