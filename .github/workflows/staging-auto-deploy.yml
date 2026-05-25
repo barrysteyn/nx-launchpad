@@ -282,9 +282,13 @@ jobs:
             [[ -n "$LAST_TAG" ]] && RANGE="${LAST_TAG}..HEAD"
             COMMITS=$(git log ${RANGE:-} --pretty=format:'%s%n%b%n---%n')
 
-            if echo "$COMMITS" | grep -qE '(^[a-z]+(\([^)]+\))?!:|^BREAKING[ -]CHANGE:)'; then
+            # Here-string instead of `echo "$COMMITS" | grep -q …` — with
+            # pipefail, when grep -q matches early in a long input it exits
+            # immediately and `echo` gets SIGPIPE, making the elif fall
+            # through to patch even when the input does contain a `feat:`.
+            if grep -qE '(^[a-z]+(\([^)]+\))?!:|^BREAKING[ -]CHANGE:)' <<< "$COMMITS"; then
               BUMP="major"
-            elif echo "$COMMITS" | grep -qE '^feat(\([^)]+\))?:'; then
+            elif grep -qE '^feat(\([^)]+\))?:' <<< "$COMMITS"; then
               BUMP="minor"
             else
               BUMP="patch"
