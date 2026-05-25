@@ -86,11 +86,15 @@ The rest-api service is opt-in (listed in `.nxignore`). Adding this line now is 
 
 ## Step 4 — Configure repo-local git settings
 
-These two settings are project conventions and are set automatically (no prompt). They are repo-local, not global, so other repos on the user's machine are not affected.
+These settings are project conventions and are set automatically (no prompt). They are repo-local, not global, so other repos on the user's machine are not affected.
 
 ```bash
 git config pull.rebase true
 git config push.autoSetupRemote true
+# Force-update local moving tags (staging, production) on every fetch — otherwise
+# `git fetch` rejects them with "would clobber existing tag" once CI advances them.
+git config --add remote.origin.fetch '+refs/tags/*:refs/tags/*'
+git config remote.origin.pruneTags true
 ```
 
 Confirm by reading them back:
@@ -98,9 +102,11 @@ Confirm by reading them back:
 ```bash
 git config --get pull.rebase
 git config --get push.autoSetupRemote
+git config --get-all remote.origin.fetch
+git config --get remote.origin.pruneTags
 ```
 
-Both should output `true`.
+The first two should output `true`. The third should include the line `+refs/tags/*:refs/tags/*`. The fourth should output `true`.
 
 ## Step 5 — Set git user.name / user.email if missing
 
@@ -140,5 +146,5 @@ Print:
 > "Dev environment ready. If `volta` / `node` / `gh` aren't found in your shell, open a new terminal so PATH changes take effect.
 >
 > Next steps:
->   • If this is a fresh fork: run `/onboard` to provision staging cloud resources.
->   • Otherwise: you're ready to work — see the README for what to do next."
+> • If this is a fresh fork: run `/onboard` to provision staging cloud resources.
+> • Otherwise: you're ready to work — see the README for what to do next."

@@ -63,12 +63,26 @@ A production-ready [Nx](https://nx.dev) monorepo for shipping apps to AWS Lambda
 >   ```bash
 >   git config pull.rebase true
 >   git config push.autoSetupRemote true
+>   # Allow `git fetch` to overwrite the moving `staging` / `production` tags that
+>   # CI advances on every release — otherwise fetches fail with "would clobber".
+>   git config --add remote.origin.fetch '+refs/tags/*:refs/tags/*'
+>   git config remote.origin.pruneTags true
 >   git config user.name "Your Name"
 >   git config user.email "you@example.com"
 >   ```
 > - [ ] **(Optional) Enable branch protection on `main`** — in _Settings → Branches → Branch protection rules_, add a rule for `main` and enable **"Require branches to be up to date before merging"**. Requires a paid GitHub plan for private repos.
 
 ---
+
+## Environments
+
+Three environments run across every project:
+
+- **`development`** — your local machine.
+- **`staging`** — auto-deployed by CI on every push to `main`.
+- **`production`** — deployed manually via the **Manual Deploy** workflow in the Actions tab.
+
+Cloudflare-only apps and services also support a **preview** mode: a per-version `*.workers.dev` URL that runs against the staging config blob — useful for sharing in-progress work without touching the real staging URL.
 
 ## Onboard
 
