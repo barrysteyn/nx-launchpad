@@ -31,6 +31,7 @@ jobs:
     outputs:
       environment: ${{ steps.config.outputs.environment }}
       count: ${{ steps.affected.outputs.count }}
+      affected_json: ${{ steps.affected.outputs.json }}
       needs_python_uv: ${{ steps.affected.outputs.needs_python_uv }}
       needs_java: ${{ steps.affected.outputs.needs_java }}
       summary_md: ${{ steps.affected.outputs.summary_md }}
@@ -193,8 +194,6 @@ jobs:
       - run: npm ci --legacy-peer-deps
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
 
-      - uses: nrwl/nx-set-shas@v4
-
       - name: Set up Java
         if: needs.plan.outputs.needs_java == 'true'
         uses: actions/setup-java@v4
@@ -222,6 +221,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/nx-run-and-record
         with:
+          projects: '${{ needs.plan.outputs.affected_json }}'
           target: deploy
           configuration: ${{ needs.plan.outputs.environment }}
 
@@ -233,9 +233,124 @@ jobs:
           path: deploy-results/
           if-no-files-found: ignore
 
+  # Cut a new vX.Y.Z tag from main and move the `staging` pointer tag.
+  # Runs whether deploy succeeded, partially failed, or fully failed — staging
+  # really is in whatever state the deploy left it in, and the version label
+  # makes that state addressable later (rollback target, audit trail).
+  # Pushes use the default GITHUB_TOKEN, which does not trigger downstream
+  # workflow runs — so this cannot loop.
+  release:
+    name: Cut version & move staging tag
+    needs: [plan, deploy]
+    if: always() && needs.deploy.result != 'cancelled' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      tag: ${{ steps.bump.outputs.tag }}
+      tag_url: ${{ steps.bump.outputs.tag_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Compute next version
+        id: bump
+        run: |
+          set -euo pipefail
+
+          CURRENT_PKG=$(jq -r .version package.json)
+          LAST_TAG=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+          LAST_VERSION="${LAST_TAG#v}"
+
+          if [[ -n "$LAST_VERSION" && "$CURRENT_PKG" != "$LAST_VERSION" ]]; then
+            # Manual edit in package.json wins — respect it as-is.
+            NEXT="$CURRENT_PKG"
+            REASON="manual override in package.json (${LAST_VERSION} → ${CURRENT_PKG})"
+          else
+            # Auto-bump from conventional-commit style on commits since LAST_TAG.
+            RANGE=""
+            [[ -n "$LAST_TAG" ]] && RANGE="${LAST_TAG}..HEAD"
+            COMMITS=$(git log ${RANGE:-} --pretty=format:'%s%n%b%n---%n')
+
+            if echo "$COMMITS" | grep -qE '(^[a-z]+(\([^)]+\))?!:|^BREAKING[ -]CHANGE:)'; then
+              BUMP="major"
+            elif echo "$COMMITS" | grep -qE '^feat(\([^)]+\))?:'; then
+              BUMP="minor"
+            else
+              BUMP="patch"
+            fi
+
+            START="${LAST_VERSION:-$CURRENT_PKG}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$START"
+            case "$BUMP" in
+              major) NEXT="$((MAJOR + 1)).0.0" ;;
+              minor) NEXT="${MAJOR}.$((MINOR + 1)).0" ;;
+              patch) NEXT="${MAJOR}.${MINOR}.$((PATCH + 1))" ;;
+            esac
+            REASON="conventional-commits → ${BUMP} (from ${START})"
+          fi
+
+          {
+            echo "version=${NEXT}"
+            echo "tag=v${NEXT}"
+            echo "tag_url=${{ github.server_url }}/${{ github.repository }}/releases/tag/v${NEXT}"
+            echo "reason=${REASON}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## 🏷️ Release"
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Next version | \`v${NEXT}\` |"
+            echo "| Last tag | \`${LAST_TAG:-<none>}\` |"
+            echo "| Reason | ${REASON} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply version to package.json
+        env:
+          NEXT: ${{ steps.bump.outputs.version }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(jq -r .version package.json)
+          if [[ "$CURRENT" != "$NEXT" ]]; then
+            npm version "$NEXT" --no-git-tag-version >/dev/null
+          fi
+
+      - name: Commit, tag, push
+        env:
+          NEXT_TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${NEXT_TAG} [skip ci]"
+          fi
+          git tag "$NEXT_TAG"
+          git push origin main "$NEXT_TAG"
+
+      # Only move the staging tag if a deploy attempt actually ran (succeeded or
+      # failed). When `deploy` is `skipped` (no projects affected), staging
+      # really is still at the previous version and the tag should stay there.
+      - name: Move staging tag
+        if: needs.deploy.result != 'skipped'
+        uses: ./.github/actions/move-tag
+        with:
+          tag: staging
+          ref: ${{ steps.bump.outputs.tag }}
+
   post-results:
     name: Post final results to PR
-    needs: [find-pr, post-placeholder, deploy]
+    needs: [find-pr, post-placeholder, deploy, release]
     if: always() && needs.find-pr.outputs.pr != ''
     runs-on: ubuntu-latest
     permissions:
@@ -250,6 +365,10 @@ jobs:
           path: deploy-results/
       - name: Compose comment body
         id: compose
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_TAG_URL: ${{ needs.release.outputs.tag_url }}
+          RELEASE_RESULT: ${{ needs.release.result }}
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           COMMIT_LINK="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}"
@@ -277,11 +396,22 @@ jobs:
             HEADLINE="❌ **${FAILED} failed** · ✅ **${SUCCEEDED} succeeded**"
           fi
 
+          RELEASE_LINE=""
+          if [ "$RELEASE_RESULT" = "success" ] && [ -n "$RELEASE_TAG" ]; then
+            RELEASE_LINE="**Released as [\`${RELEASE_TAG}\`](${RELEASE_TAG_URL})**"
+          elif [ "$RELEASE_RESULT" = "failure" ]; then
+            RELEASE_LINE="⚠️ **Release job failed** — no version tag was cut. See [workflow run](${RUN_LINK})."
+          fi
+
           {
             echo 'body<<COMMENT_EOF'
             echo '## 🚀 Post Merge Results'
             echo
             echo "${HEADLINE} · staging · [\`${SHORT_SHA}\`](${COMMIT_LINK}) · [Workflow run](${RUN_LINK})"
+            if [ -n "$RELEASE_LINE" ]; then
+              echo
+              echo "$RELEASE_LINE"
+            fi
             if [ "$TOTAL" -gt 0 ]; then
               echo
               echo '| Project | Target | Status |'

@@ -1,0 +1,27 @@
+name: 'Move tag pointer'
+description: "Force-moves a tag to a given ref and force-pushes it. Configures the github-actions[bot] identity if the caller hasn't already."
+
+inputs:
+  tag:
+    description: 'Tag name to move (e.g. staging, production).'
+    required: true
+  ref:
+    description: 'Ref to point the tag at. Defaults to HEAD.'
+    required: false
+    default: 'HEAD'
+
+runs:
+  using: 'composite'
+  steps:
+    - shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        REF: ${{ inputs.ref }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$(git config user.email)" ]]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        fi
+        git tag -f "$TAG" "$REF"
+        git push --force origin "refs/tags/$TAG"
