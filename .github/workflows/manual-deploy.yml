@@ -19,6 +19,10 @@ on:
         options:
           - staging
           - production
+      version:
+        description: 'Tag or commit SHA to deploy (e.g. v1.4.0). Leave blank to deploy current main.'
+        required: false
+        type: string
       app:
         description: 'App to deploy (leave blank to deploy all affected)'
         required: false
@@ -43,16 +47,22 @@ jobs:
     outputs:
       environment: ${{ steps.config.outputs.environment }}
       count: ${{ steps.affected.outputs.count }}
+      affected_json: ${{ steps.affected.outputs.json }}
       needs_python_uv: ${{ steps.affected.outputs.needs_python_uv }}
       needs_java: ${{ steps.affected.outputs.needs_java }}
       summary_md: ${{ steps.affected.outputs.summary_md }}
       config_affected: ${{ steps.config_affected.outputs.affected }}
+      noop: ${{ steps.diff_base.outputs.noop }}
+      first_time: ${{ steps.diff_base.outputs.first_time }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
+          # Deploy the version the user picked (a tag like v1.4.0, or a SHA).
+          # Empty input falls back to whatever branch the dispatch was filed against.
+          ref: ${{ inputs.version || github.ref }}
           filter: tree:0
           fetch-depth: 0
 
@@ -71,12 +81,61 @@ jobs:
       - run: npm ci --legacy-peer-deps
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
 
-      - uses: nrwl/nx-set-shas@v4
+      # Deterministic affected base = the environment's current pointer tag
+      # (`staging` or `production`). This works the same for rolls forward and
+      # rollbacks — `nx affected` diffs file contents between the two refs and
+      # doesn't care which one is "newer". First-time deploys (no env tag yet)
+      # treat everything with a `deploy` target as affected.
+      - name: Resolve diff base from env tag
+        id: diff_base
+        env:
+          ENV_TAG: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          HEAD_SHA=$(git rev-parse HEAD)
+
+          if BASE_SHA=$(git rev-parse --verify "refs/tags/${ENV_TAG}" 2>/dev/null); then
+            FIRST_TIME=false
+          else
+            BASE_SHA=""
+            FIRST_TIME=true
+            echo "::notice::No '${ENV_TAG}' tag yet — treating every deployable project as affected."
+          fi
+
+          if [[ -n "$BASE_SHA" && "$BASE_SHA" == "$HEAD_SHA" ]]; then
+            NOOP=true
+            echo "::notice::Environment '${ENV_TAG}' already at ${HEAD_SHA} — nothing to deploy."
+          else
+            NOOP=false
+          fi
+
+          {
+            echo "base=${BASE_SHA}"
+            echo "head=${HEAD_SHA}"
+            echo "first_time=${FIRST_TIME}"
+            echo "noop=${NOOP}"
+          } >> "$GITHUB_OUTPUT"
+
+          # Feed Nx the explicit diff range so `nx affected` uses our refs,
+          # not whatever `nrwl/nx-set-shas` would guess. Dummy values when
+          # first-time (the nx_cmd below avoids --affected in that case).
+          {
+            echo "NX_BASE=${BASE_SHA:-$HEAD_SHA}"
+            echo "NX_HEAD=${HEAD_SHA}"
+          } >> "$GITHUB_ENV"
 
       - name: Check if config is affected
         id: config_affected
+        if: steps.diff_base.outputs.noop != 'true'
         run: |
-          if npx nx show projects --affected --json | jq -e 'contains(["config"])' > /dev/null 2>&1; then
+          if [[ "${{ steps.diff_base.outputs.first_time }}" == "true" ]]; then
+            QUERY='npx nx show projects --with-target deploy-config --json'
+            FILTER='length > 0'
+          else
+            QUERY='npx nx show projects --affected --json'
+            FILTER='contains(["config"])'
+          fi
+          if $QUERY | jq -e "$FILTER" > /dev/null 2>&1; then
             echo "affected=true" >> $GITHUB_OUTPUT
           else
             echo "affected=false" >> $GITHUB_OUTPUT
@@ -92,15 +151,17 @@ jobs:
           if [[ -n "${{ inputs.app }}" ]]; then
             # Single-app dispatch: trust the user's input verbatim.
             echo "command=printf '[\"${{ inputs.app }}\"]'" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.diff_base.outputs.first_time }}" == "true" ]]; then
+            # First deploy to this environment: deploy every project that has a deploy target.
+            echo "command=npx nx show projects --with-target deploy --json" >> $GITHUB_OUTPUT
           else
-            # All-affected dispatch: filter to projects that actually deploy.
-            # `config` deploys via deploy-config (handled separately), libs
-            # have no deploy target, so neither belongs in this list.
+            # Standard case: diff env-tag → HEAD via NX_BASE/NX_HEAD env vars.
             echo "command=npx nx show projects --affected --with-target deploy --json" >> $GITHUB_OUTPUT
           fi
 
       - name: Compute deploy targets
         id: affected
+        if: steps.diff_base.outputs.noop != 'true'
         uses: ./.github/actions/nx-affected
         with:
           nx_command: ${{ steps.nx_cmd.outputs.command }}
@@ -124,7 +185,7 @@ jobs:
     # The OR on config_affected covers the config-only case: config has
     # no `deploy` target (deploys via `deploy-config`), so `count` would
     # be 0 even when the `Deploy config` step below has real work.
-    if: needs.plan.outputs.count != '0' || needs.plan.outputs.config_affected == 'true'
+    if: needs.plan.outputs.noop != 'true' && (needs.plan.outputs.count != '0' || needs.plan.outputs.config_affected == 'true')
     runs-on: ubuntu-latest
     environment: ${{ needs.plan.outputs.environment }}
     env:
@@ -148,12 +209,15 @@ jobs:
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| Environment | \`$ENVIRONMENT\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Project name | \`$PROJECT_NAME\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Version | \`${{ inputs.version || 'current main' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| App | \`${{ inputs.app || 'all affected' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Config affected | \`${{ needs.plan.outputs.config_affected }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Apps to deploy | \`${{ needs.plan.outputs.count }}\` |" >> $GITHUB_STEP_SUMMARY
 
       - uses: actions/checkout@v4
         with:
+          # Deploy the exact ref the plan job resolved against.
+          ref: ${{ inputs.version || github.ref }}
           filter: tree:0
           fetch-depth: 0
 
@@ -176,8 +240,6 @@ jobs:
 
       - run: npm ci --legacy-peer-deps
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
-
-      - uses: nrwl/nx-set-shas@v4
 
       - name: Set up Java
         if: needs.plan.outputs.needs_java == 'true'
@@ -212,10 +274,13 @@ jobs:
           configuration: ${{ needs.plan.outputs.environment }}
 
       - name: Deploy all affected
+        # Pass the project list resolved in `plan` so this job doesn't need
+        # NX_BASE/NX_HEAD set up again — single source of truth for "what's affected".
         if: inputs.app == ''
         timeout-minutes: 30
         uses: ./.github/actions/nx-run-and-record
         with:
+          projects: '${{ needs.plan.outputs.affected_json }}'
           target: deploy
           configuration: ${{ needs.plan.outputs.environment }}
 
@@ -226,3 +291,29 @@ jobs:
           name: deploy-results
           path: deploy-results/
           if-no-files-found: ignore
+
+  # Move the environment pointer tag (`staging` or `production`) to the ref we
+  # just attempted to deploy. Runs even on partial deploy failure — the env
+  # really is in the state the deploy left it in, and the moving tag is the
+  # only label that future affected-diffs will trust.
+  #
+  # Single-app dispatches deliberately do NOT move the env tag. Moving it
+  # would make the next affected-diff treat *every other* deployable app as
+  # "up to date" with the new ref, masking pending work. Single-app deploys
+  # are out-of-band fixes — the env tag stays where the last "all affected"
+  # deploy left it.
+  move-env-tag:
+    name: Move ${{ needs.plan.outputs.environment }} tag
+    needs: [plan, deploy]
+    if: ${{ always() && (needs.deploy.result == 'success' || needs.deploy.result == 'failure') && needs.plan.outputs.noop != 'true' && inputs.app == '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version || github.ref }}
+
+      - uses: ./.github/actions/move-tag
+        with:
+          tag: ${{ needs.plan.outputs.environment }}
