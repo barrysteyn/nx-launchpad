@@ -48,6 +48,10 @@ When asked to merge a branch (locally via `git merge`, or by merging a GitHub PR
 
 Verify the merge commit message before pushing — Commit Lint applies to it too.
 
+### Moving pointer tags
+
+CI maintains two moving tags on `origin`: `staging` and `production`. Each points at the version (`vX.Y.Z`) currently deployed to that environment, and the release/manual-deploy workflows force-update them. A plain `git fetch` will reject these with `[rejected] staging -> staging (would clobber existing tag)` once they've advanced. `/dev-onboard` configures the local repo to accept the force-updates automatically (`+refs/tags/*:refs/tags/*` in the fetch refspec + `remote.origin.pruneTags = true`); on a one-off basis the same effect comes from `git fetch --tags --force`. Do not push these tags by hand — let the workflows own them.
+
 ## Project CI Profile (`project.json` convention)
 
 The CI pipeline (`.github/actions/nx-affected`) reads `metadata.ci.profile` from each project to determine what tooling to install. Every `project.json` must include this key.
