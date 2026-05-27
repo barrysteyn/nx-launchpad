@@ -85,44 +85,14 @@ jobs:
       # (`staging` or `production`). This works the same for rolls forward and
       # rollbacks — `nx affected` diffs file contents between the two refs and
       # doesn't care which one is "newer". First-time deploys (no env tag yet)
-      # treat everything with a `deploy` target as affected.
+      # treat everything with a `deploy` target as affected (see `nx_cmd`
+      # step below, which switches to `--with-target deploy` instead of
+      # `--affected` when `first_time` is true).
       - name: Resolve diff base from env tag
         id: diff_base
-        env:
-          ENV_TAG: ${{ inputs.environment }}
-        run: |
-          set -euo pipefail
-          HEAD_SHA=$(git rev-parse HEAD)
-
-          if BASE_SHA=$(git rev-parse --verify "refs/tags/${ENV_TAG}" 2>/dev/null); then
-            FIRST_TIME=false
-          else
-            BASE_SHA=""
-            FIRST_TIME=true
-            echo "::notice::No '${ENV_TAG}' tag yet — treating every deployable project as affected."
-          fi
-
-          if [[ -n "$BASE_SHA" && "$BASE_SHA" == "$HEAD_SHA" ]]; then
-            NOOP=true
-            echo "::notice::Environment '${ENV_TAG}' already at ${HEAD_SHA} — nothing to deploy."
-          else
-            NOOP=false
-          fi
-
-          {
-            echo "base=${BASE_SHA}"
-            echo "head=${HEAD_SHA}"
-            echo "first_time=${FIRST_TIME}"
-            echo "noop=${NOOP}"
-          } >> "$GITHUB_OUTPUT"
-
-          # Feed Nx the explicit diff range so `nx affected` uses our refs,
-          # not whatever `nrwl/nx-set-shas` would guess. Dummy values when
-          # first-time (the nx_cmd below avoids --affected in that case).
-          {
-            echo "NX_BASE=${BASE_SHA:-$HEAD_SHA}"
-            echo "NX_HEAD=${HEAD_SHA}"
-          } >> "$GITHUB_ENV"
+        uses: ./.github/actions/nx-shas-from-tag
+        with:
+          tag: ${{ inputs.environment }}
 
       - name: Check if config is affected
         id: config_affected
