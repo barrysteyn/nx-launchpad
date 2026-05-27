@@ -16,40 +16,26 @@
     "staging": {
       "name": "auth-staging",
       "vars": {
-        "ENVIRONMENT": "staging",
-        "BETTER_AUTH_URL": "https://auth.staging.<placeholder-domain>",
-        "TRUSTED_ORIGINS": "https://staging.<placeholder-domain>",
-        "FROM_EMAIL": "noreply@staging.<placeholder-domain>"
+        "ENVIRONMENT": "staging"
       },
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
           "id": "<placeholder-hyperdrive-id>"
         }
-      ],
-      "route": {
-        "pattern": "auth.staging.<placeholder-domain>",
-        "custom_domain": true
-      }
+      ]
     },
     "production": {
       "name": "auth-production",
       "vars": {
-        "ENVIRONMENT": "production",
-        "BETTER_AUTH_URL": "https://auth.<placeholder-domain>",
-        "TRUSTED_ORIGINS": "https://<placeholder-domain>,https://staging.<placeholder-domain>",
-        "FROM_EMAIL": "noreply@<placeholder-domain>"
+        "ENVIRONMENT": "production"
       },
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
           "id": "<placeholder-hyperdrive-id>"
         }
-      ],
-      "route": {
-        "pattern": "auth.<placeholder-domain>",
-        "custom_domain": true
-      }
+      ]
     }
   }
 }

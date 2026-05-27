@@ -7,6 +7,7 @@ Follow these steps in order:
 ## Step 1 — Check prerequisites
 
 Verify the following are present in the root `.env` file:
+
 - `PROJECT_NAME` — must be set (not the placeholder value)
 - `URL` — must be set (e.g. `example.com`)
 - `CLOUDFLARE_API_TOKEN` — must be set
@@ -139,33 +140,24 @@ npx nx run services/auth:tf-apply:<env>
 ```
 
 Wait for it to complete. Read the output and extract:
+
 - `hyperdrive_id`
 - `neon_project_id`
 
 Tell the user these values and proceed to the next step.
 
-## Step 5 — Substitute placeholders in wrangler.jsonc
+## Step 5 — Substitute the Hyperdrive id in wrangler.jsonc
 
-`services/auth/wrangler.jsonc` ships with two placeholder tokens: `<placeholder-domain>` (4 occurrences per env block) and `<placeholder-hyperdrive-id>` (1 per env block). Replace both before deploy.
+`services/auth/wrangler.jsonc` ships with one placeholder token: `<placeholder-hyperdrive-id>` (1 per env block). Replace it for the env you're setting up using the Terraform output from Step 4.
 
-First substitute the domain from `.env`:
-
-```bash
-URL=$(grep '^URL=' .env | cut -d= -f2- | tr -d '\r')
-if [ -z "$URL" ] || [ "$URL" = "your-domain.com" ]; then
-  echo "ERROR: URL not set in .env (or still placeholder)"; exit 1
-fi
-sed -i.bak "s|<placeholder-domain>|$URL|g" services/auth/wrangler.jsonc && rm services/auth/wrangler.jsonc.bak
-```
-
-Then substitute the Hyperdrive id from Terraform output:
+Domain- and URL-derived values (`BETTER_AUTH_URL`, `TRUSTED_ORIGINS`, `FROM_EMAIL`, and the custom-domain route) are **not** in `wrangler.jsonc`. The deploy target passes them on the wrangler CLI via `--var KEY:VALUE` and `--domains <host>` reading `$URL` from the shell — so the same committed `wrangler.jsonc` works across every fork without a substitution step here.
 
 ```bash
 HYPERDRIVE_ID=$(terraform -chdir=services/auth/infra/environments/<env> output -raw hyperdrive_id)
 sed -i.bak "s|\"<placeholder-hyperdrive-id>\"|\"$HYPERDRIVE_ID\"|" services/auth/wrangler.jsonc && rm services/auth/wrangler.jsonc.bak
 ```
 
-The URL substitution is global (`g` flag) because both env blocks reference `<placeholder-domain>`. The Hyperdrive substitution is per-env because the placeholder string is identical across blocks but the id differs — the env-scoped path-based replacement above already handles that. Both seds are no-ops once the placeholder is gone, so re-runs are idempotent. Verify with `grep '<placeholder-' services/auth/wrangler.jsonc` — should return nothing once the env you're setting up is fully substituted.
+The placeholder string is identical across env blocks but the id differs — `sed` (without the `g` flag) replaces the first occurrence, which is the env you're setting up first. Re-runs of the skill against the other env target the remaining placeholder. The sed is a no-op once the placeholder is gone, so re-runs are safe. Verify with `grep '<placeholder-' services/auth/wrangler.jsonc` — should return nothing once both envs are set up.
 
 ## Step 6 — Run database migration
 

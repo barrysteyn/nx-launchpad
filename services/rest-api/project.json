@@ -204,7 +204,7 @@
             "terraform -chdir=infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
             "env TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN ${NEON_ORG_ID:+TF_VAR_neon_org_id=$NEON_ORG_ID} NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/staging apply -auto-approve",
             "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit migrate",
-            "npx wrangler deploy -e staging --var PROJECT_NAME:$PROJECT_NAME"
+            "npx wrangler deploy -e staging --name $PROJECT_NAME-staging-rest-api --var PROJECT_NAME:$PROJECT_NAME --var AUTH_BASE_URL:https://auth.staging.$URL --domains rest-api.staging.$URL"
           ]
         },
         "production": {
@@ -212,7 +212,7 @@
             "terraform -chdir=infra/environments/production init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
             "env TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN ${NEON_ORG_ID:+TF_VAR_neon_org_id=$NEON_ORG_ID} NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/production apply -auto-approve",
             "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate",
-            "npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME"
+            "npx wrangler deploy -e production --name $PROJECT_NAME-production-rest-api --var PROJECT_NAME:$PROJECT_NAME --var AUTH_BASE_URL:https://auth.$URL --domains rest-api.$URL"
           ]
         }
       }
@@ -225,10 +225,10 @@
       },
       "configurations": {
         "staging": {
-          "command": "npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME"
+          "command": "npx wrangler deploy -e staging --dry-run --name $PROJECT_NAME-staging-rest-api --var PROJECT_NAME:$PROJECT_NAME --var AUTH_BASE_URL:https://auth.staging.$URL --domains rest-api.staging.$URL"
         },
         "production": {
-          "command": "npx wrangler deploy -e production --dry-run --var PROJECT_NAME:$PROJECT_NAME"
+          "command": "npx wrangler deploy -e production --dry-run --name $PROJECT_NAME-production-rest-api --var PROJECT_NAME:$PROJECT_NAME --var AUTH_BASE_URL:https://auth.$URL --domains rest-api.$URL"
         }
       }
     }

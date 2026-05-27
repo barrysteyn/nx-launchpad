@@ -11,25 +11,17 @@
         "ENVIRONMENT": "development",
         "AUTH_BASE_URL": "https://auth.staging.placeholder-domain"
       },
-      "kv_namespaces": [
-        { "binding": "CONFIG_KV" }
-      ],
+      "kv_namespaces": [{ "binding": "CONFIG_KV" }],
       // In development mode the HYPERDRIVE binding's `id` is ignored. The real local
       // connection string comes from the env var
       //   WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
       // (set in your root `.env`). Keeps per-developer credentials out of this
       // committed config and matches the pattern used by `services/auth`.
-      "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "local-placeholder" }
-      ]
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local-placeholder" }]
     },
     "staging": {
-      // Replace `placeholder-project-name` with your real PROJECT_NAME and
-      // `placeholder-domain` with your real apex domain after the first deploy.
-      "name": "placeholder-project-name-staging-rest-api",
       "vars": {
-        "ENVIRONMENT": "staging",
-        "AUTH_BASE_URL": "https://auth.staging.placeholder-domain"
+        "ENVIRONMENT": "staging"
       },
       // IDs are filled in from the `terraform output` after the first `nx run services/rest-api:tf-apply:staging`.
       "kv_namespaces": [
@@ -37,33 +29,18 @@
       ],
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
-      ],
-      // Custom domain — `placeholder-domain` is substituted with $URL by
-      // `/setup-rest-api-service` at deploy time. Without this block,
-      // `wrangler deploy` reports "No deploy targets" and the worker is
-      // unreachable (top-level `workers_dev: false` disables the default
-      // *.workers.dev URL).
-      "route": {
-        "pattern": "rest-api.staging.placeholder-domain",
-        "custom_domain": true
-      }
+      ]
     },
     "production": {
-      "name": "placeholder-project-name-production-rest-api",
       "vars": {
-        "ENVIRONMENT": "production",
-        "AUTH_BASE_URL": "https://auth.placeholder-domain"
+        "ENVIRONMENT": "production"
       },
       "kv_namespaces": [
         { "binding": "CONFIG_KV", "id": "0000000000000000000000000000000000" }
       ],
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0000000000000000000000000000000000" }
-      ],
-      "route": {
-        "pattern": "rest-api.placeholder-domain",
-        "custom_domain": true
-      }
+      ]
     }
   }
 }

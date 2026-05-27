@@ -216,7 +216,7 @@
             "terraform -chdir=infra/environments/staging init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
             "env TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN ${NEON_ORG_ID:+TF_VAR_neon_org_id=$NEON_ORG_ID} NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/staging apply -auto-approve",
             "DATABASE_URL=$(terraform -chdir=infra/environments/staging output -raw connection_uri) npx drizzle-kit migrate",
-            "npx wrangler deploy -e staging --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh)"
+            "npx wrangler deploy -e staging --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh) --var BETTER_AUTH_URL:https://auth.staging.$URL --var TRUSTED_ORIGINS:https://staging.$URL --var FROM_EMAIL:noreply@staging.$URL --domains auth.staging.$URL"
           ]
         },
         "production": {
@@ -224,7 +224,7 @@
             "terraform -chdir=infra/environments/production init -backend-config=../../../../../libs/infra/terraform/backend.hcl",
             "env TF_VAR_project_name=$PROJECT_NAME TF_VAR_environment=$ENVIRONMENT TF_VAR_cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID TF_VAR_cloudflare_api_token=$CLOUDFLARE_API_TOKEN ${NEON_ORG_ID:+TF_VAR_neon_org_id=$NEON_ORG_ID} NEON_API_KEY=$NEON_API_KEY terraform -chdir=infra/environments/production apply -auto-approve",
             "DATABASE_URL=$(terraform -chdir=infra/environments/production output -raw connection_uri) npx drizzle-kit migrate",
-            "npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh)"
+            "npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh) --var BETTER_AUTH_URL:https://auth.$URL --var TRUSTED_ORIGINS:https://$URL,https://staging.$URL --var FROM_EMAIL:noreply@$URL --domains auth.$URL"
           ]
         }
       }
@@ -237,10 +237,10 @@
       },
       "configurations": {
         "staging": {
-          "command": "npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh)"
+          "command": "npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh) --var BETTER_AUTH_URL:https://auth.staging.$URL --var TRUSTED_ORIGINS:https://staging.$URL --var FROM_EMAIL:noreply@staging.$URL --domains auth.staging.$URL"
         },
         "production": {
-          "command": "npx wrangler deploy -e production --dry-run --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh)"
+          "command": "npx wrangler deploy -e production --dry-run --var PROJECT_NAME:$PROJECT_NAME --var MULTITENANCY_ENABLED:$(bash scripts/multitenancy-flag.sh) --var BETTER_AUTH_URL:https://auth.$URL --var TRUSTED_ORIGINS:https://$URL,https://staging.$URL --var FROM_EMAIL:noreply@$URL --domains auth.$URL"
         }
       }
     }
