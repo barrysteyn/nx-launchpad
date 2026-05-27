@@ -1,1 +1,2 @@
 libs/infra/terraform/backend.hcl merge=ours
+services/auth/** merge=ours
