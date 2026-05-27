@@ -325,7 +325,13 @@ Every runnable (Lambda, Cloudflare Worker) **must** have `ENVIRONMENT` and `PROJ
 
 ### Cloudflare Workers
 
-Set `ENVIRONMENT` as a plain `var` in each environment block in `wrangler.jsonc`. `PROJECT_NAME` is passed via the CLI at deploy time so it expands from the env var automatically — do not hardcode it in `wrangler.jsonc`:
+The committed `wrangler.jsonc` must be **fork-agnostic** — no value that depends on a fork's `.env` (`PROJECT_NAME`, `URL`, or anything derived from them) belongs in the file. Such values are passed on the `wrangler deploy` CLI at deploy time so the shell resolves them from the root `.env`.
+
+**Stays in `wrangler.jsonc`:**
+
+- `compatibility_date`, `compatibility_flags`, `main`, `assets`, `observability`
+- Static `vars` like `ENVIRONMENT: "staging"` (per-env block, hardcoded)
+- Binding declarations (`kv_namespaces[].binding`, `hyperdrive[].binding`) and their terraform-managed `id` values — these are cloud-resource IDs, not env-derived
 
 ```jsonc
 "env": {
@@ -335,7 +341,34 @@ Set `ENVIRONMENT` as a plain `var` in each environment block in `wrangler.jsonc`
 }
 ```
 
-`PROJECT_NAME` is injected via `--var PROJECT_NAME:$PROJECT_NAME` on every `wrangler deploy` call. The generated Nx deploy targets do this automatically.
+**Passed via the deploy CLI:**
+
+| What                | CLI flag           | Example                                         |
+| ------------------- | ------------------ | ----------------------------------------------- |
+| Worker name         | `--name`           | `--name $PROJECT_NAME-staging-my-app`           |
+| Runtime var         | `--var KEY:VALUE`  | `--var AUTH_BASE_URL:https://auth.staging.$URL` |
+| Custom-domain route | `--domains <host>` | `--domains my-app.staging.$URL`                 |
+
+Canonical `deploy:staging` shape:
+
+```bash
+npx wrangler deploy -e staging \
+  --name $PROJECT_NAME-staging-my-app \
+  --var PROJECT_NAME:$PROJECT_NAME \
+  --var AUTH_BASE_URL:https://auth.staging.$URL \
+  --domains my-app.staging.$URL
+```
+
+The shell evaluates `$PROJECT_NAME` and `$URL` from the root `.env` at deploy time. `wrangler.jsonc` itself contains no fork-specific text — copying the same file across forks works without edits.
+
+**For local dev:** the top-level `"name"` field is the only name `wrangler dev` reads. Keep it as a static identifier (e.g. `"my-app"`), not env-namespaced. The deploy `--name` flag overrides it for actual deploys.
+
+**For new generators** under `tools/generators/`:
+
+- Do NOT read `PROJECT_NAME` or `URL` from `.env` at generate time for wrangler purposes.
+- The `wrangler.jsonc__tmpl__` only interpolates `<%= name %>` (the app name) — no `<%= projectName %>`, no domain substitutions.
+- The deploy commands assembled in `generator.ts` embed `$PROJECT_NAME-<env>-<appName>` and `staging.$URL` / `$URL` literally as shell strings.
+- See `tools/generators/react-cloudflare-app/generator.ts` and `services/{auth,rest-api}/project.json` for canonical examples.
 
 ## Shared Terraform Modules (`libs/infra/terraform/modules`)
 
@@ -358,18 +391,7 @@ This is the **strict** naming convention for every cloud resource in the workspa
 
 1. **Shared Terraform modules** (`libs/infra/terraform/modules/*`): accept `project_name`, `app_name`, `environment` as input variables and compute the resource name internally. Never accept a pre-composed name string.
 
-2. **Cloudflare Worker names in `wrangler.jsonc`** (apps and services): every `env.<env>.name` field uses the pattern `${project_name}-${environment}-${app_name}`. The top-level (root) `"name"` field is **intentionally** bare (`${app_name}` only) — it's used only by `wrangler dev` for local development, where the environment prefix would be misleading.
-
-   ```jsonc
-   {
-     "name": "my-app", // bare — local dev only
-     "env": {
-       "preview": { "name": "myproj-preview-my-app" },
-       "staging": { "name": "myproj-staging-my-app" },
-       "production": { "name": "myproj-production-my-app" },
-     },
-   }
-   ```
+2. **Cloudflare Worker names**: passed at deploy time via `--name $PROJECT_NAME-<environment>-<app_name>` on the `wrangler deploy` CLI (see "Cloudflare Workers" under "Runtime Environment Variables" above for the full pattern). `env.<env>.name` in `wrangler.jsonc` is **omitted entirely** — keeping it there would bake the fork's `PROJECT_NAME` into the committed file. The top-level `"name"` stays as a bare static identifier used only by `wrangler dev`.
 
 3. **SSM parameter paths**: `/${project_name}/${environment}/${service}/${secret}`. The environment is embedded in the path, so SSM references belong in environment overlay files only — never in `default.yaml`.
 
@@ -377,11 +399,12 @@ This is the **strict** naming convention for every cloud resource in the workspa
 
 When adding a new generator under `tools/generators/`, it **must**:
 
-- Read `PROJECT_NAME` from the root `.env` at generate time. Hard-error if missing or still placeholder — the entire naming convention falls apart without it. See `tools/generators/astro-cloudflare-app/generator.ts` (`readProjectNameFromEnv()`) for the reference pattern.
-- Pass `projectName` (and the resolved value, not the env-var reference) into `generateFiles(...)` so every templated file can substitute it.
-- For Cloudflare apps: the generated `wrangler.jsonc` template must use `<%= projectName %>-<env>-<%= name %>` for `env.<env>.name` and leave the top-level `"name"` bare.
-- For AWS-deploying apps: use the shared `libs/infra/terraform/modules/aws/*` modules — they handle naming for you. Never name AWS resources directly inside generator templates.
-- For Cloudflare-deploying apps that use KV: use `libs/infra/terraform/modules/cloudflare/kv` and let it name the namespace.
+- For **AWS-deploying apps**: use the shared `libs/infra/terraform/modules/aws/*` modules — they handle naming for you. Never name AWS resources directly inside generator templates. If terraform modules need `PROJECT_NAME`, it's passed via `TF_VAR_project_name` from the Nx target; the generator doesn't need to read it.
+- For **Cloudflare-deploying apps**:
+  - The `wrangler.jsonc__tmpl__` template stays fork-agnostic — no `<%= projectName %>` substitution, no domain substitution, no `env.<env>.name`, no `env.<env>.route`. Only `<%= name %>` (the app name) is interpolated.
+  - The deploy/deploy-dry-run commands in the generated `project.json` (built inside `generator.ts`) pass `--name $PROJECT_NAME-<env>-<appName>`, `--var KEY:VALUE` for env-derived runtime vars, and `--domains <host>` for custom-domain routes — all using literal `$PROJECT_NAME` / `$URL` shell variables so the deploy resolves them from `.env`.
+  - If the app uses KV: use `libs/infra/terraform/modules/cloudflare/kv` and let it name the namespace.
+  - Do **not** call helpers like `readProjectNameFromEnv()` or `readUrlFromEnv()` in `generator.ts` for wrangler purposes — those reads were removed in favor of deploy-time substitution. Reference: `tools/generators/react-cloudflare-app/generator.ts`.
 
 **Rules for new shared modules:**
 
