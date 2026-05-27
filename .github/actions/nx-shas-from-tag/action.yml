@@ -1,0 +1,95 @@
+name: 'Resolve Nx SHAs from a deployment tag'
+description: |
+  Sets NX_BASE and NX_HEAD env vars (for `nx affected` calculation) using a
+  moving git tag as the base — typically a per-environment deployment pointer
+  like `staging` or `production` that advances after each successful deploy.
+
+  Use this instead of `nrwl/nx-set-shas` when "diff against last deploy" is
+  the right semantics. Unlike nrwl/nx-set-shas (which tracks last successful
+  workflow run), this is robust against `[skip ci]` release commits — they
+  don't trigger workflow runs, so nrwl/nx-set-shas would skip them and the
+  next diff would include their changes (e.g., bot-bumped `package.json` ⇒
+  every project marked affected via nx's sharedGlobals).
+
+inputs:
+  tag:
+    description: 'Tag to use as NX_BASE (e.g. "staging", "production").'
+    required: true
+  fallback_ref:
+    description: |
+      Ref to use as NX_BASE when the tag does not exist yet (first-ever deploy
+      to this environment). Default `HEAD~1` so something runs; callers that
+      want "deploy everything" on first-time should detect via the `first_time`
+      output and switch their nx command from `--affected` to a project list.
+    required: false
+    default: 'HEAD~1'
+
+outputs:
+  base:
+    description: 'Resolved NX_BASE SHA.'
+    value: ${{ steps.resolve.outputs.base }}
+  head:
+    description: 'Resolved NX_HEAD SHA.'
+    value: ${{ steps.resolve.outputs.head }}
+  first_time:
+    description: '"true" if the tag did not exist (fallback_ref was used).'
+    value: ${{ steps.resolve.outputs.first_time }}
+  noop:
+    description: '"true" if base == head (environment already at HEAD, nothing to deploy). Always "false" when first_time is true.'
+    value: ${{ steps.resolve.outputs.noop }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: resolve
+      shell: bash
+      run: |
+        set -euo pipefail
+        TAG='${{ inputs.tag }}'
+        FALLBACK='${{ inputs.fallback_ref }}'
+
+        # Pull the tag from origin so this works even when the local clone
+        # is stale or shallow. --force handles the case where the tag has
+        # been moved on the remote since our last fetch.
+        git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}" --force --quiet 2>/dev/null || true
+
+        if git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+          BASE=$(git rev-parse "refs/tags/${TAG}")
+          FIRST_TIME=false
+        else
+          BASE=$(git rev-parse "${FALLBACK}")
+          FIRST_TIME=true
+          echo "::notice::Tag '${TAG}' not found; using fallback '${FALLBACK}' = ${BASE}"
+        fi
+        HEAD=$(git rev-parse HEAD)
+
+        if [[ "${FIRST_TIME}" == "false" && "${BASE}" == "${HEAD}" ]]; then
+          NOOP=true
+        else
+          NOOP=false
+        fi
+
+        # Export to env for `nx affected` to pick up.
+        {
+          echo "NX_BASE=${BASE}"
+          echo "NX_HEAD=${HEAD}"
+        } >> "${GITHUB_ENV}"
+
+        # Expose as step outputs for downstream workflow logic.
+        {
+          echo "base=${BASE}"
+          echo "head=${HEAD}"
+          echo "first_time=${FIRST_TIME}"
+          echo "noop=${NOOP}"
+        } >> "${GITHUB_OUTPUT}"
+
+        # Visible summary so reruns can be diagnosed without re-reading logs.
+        {
+          echo "## 🔖 Nx SHAs from tag \`${TAG}\`"
+          echo "| field | value |"
+          echo "|---|---|"
+          echo "| NX_BASE | \`${BASE}\` |"
+          echo "| NX_HEAD | \`${HEAD}\` |"
+          echo "| First time | \`${FIRST_TIME}\` |"
+          echo "| No-op | \`${NOOP}\` |"
+        } >> "${GITHUB_STEP_SUMMARY}"

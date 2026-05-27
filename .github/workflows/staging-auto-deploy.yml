@@ -60,7 +60,22 @@ jobs:
       - run: npm ci --legacy-peer-deps
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
 
+      # PR events: diff against the base branch (main HEAD) — nrwl/nx-set-shas
+      # handles this correctly.
       - uses: nrwl/nx-set-shas@v4
+        if: github.event_name == 'pull_request'
+
+      # Push to main: diff against the `staging` deployment tag, NOT against
+      # the last successful workflow run that nrwl/nx-set-shas would pick.
+      # The release job advances `staging` to the [skip ci] release commit
+      # after each deploy; using it as NX_BASE keeps the release-please
+      # package.json bump on the base side of the diff (otherwise the bump
+      # propagates through nx's `sharedGlobals` and marks every project
+      # affected on the next merge — verified empirically on PR #17).
+      - uses: ./.github/actions/nx-shas-from-tag
+        if: github.event_name == 'push'
+        with:
+          tag: staging
 
       - name: Check if config is affected
         id: config_affected
@@ -342,11 +357,26 @@ jobs:
           git tag "$NEXT_TAG"
           git push origin main "$NEXT_TAG"
 
-      # Only move the staging tag if a deploy attempt actually ran (succeeded or
-      # failed). When `deploy` is `skipped` (no projects affected), staging
-      # really is still at the previous version and the tag should stay there.
+      # Move the staging tag on every non-cancelled outcome — success,
+      # failure, AND skipped. The tag is consumed by `nx-shas-from-tag`
+      # as NX_BASE for the next push-event run, so it needs to advance
+      # past intermediate commits (especially the release-please [skip ci]
+      # commits this job creates) regardless of whether the deploy itself
+      # had work to do.
+      #
+      # Semantics by case:
+      #   success: tag at release commit = last actually-deployed state ✓
+      #   failure: tag at release commit = state the deploy attempted   ✓
+      #     (matches the original "staging is in whatever state the deploy
+      #      left it in" intent)
+      #   skipped: tag at release commit = nothing needed deploying, so
+      #     main HEAD IS effectively the deployed state                  ✓
+      #
+      # Leaving the tag stale on `skipped` (the previous behavior) caused
+      # the next push-event run to include the release commit's
+      # package.json bump in its NX_BASE..NX_HEAD diff, which propagates
+      # through nx.json's sharedGlobals and marks every project affected.
       - name: Move staging tag
-        if: needs.deploy.result != 'skipped'
         uses: ./.github/actions/move-tag
         with:
           tag: staging
