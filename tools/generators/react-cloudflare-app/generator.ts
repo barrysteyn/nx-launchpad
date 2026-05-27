@@ -2,48 +2,10 @@ import {
   addProjectConfiguration,
   formatFiles,
   generateFiles,
-  logger,
   Tree,
 } from '@nx/devkit';
-import * as fs from 'fs';
 import * as path from 'path';
 import type { ReactCloudflareAppGeneratorSchema } from './schema';
-
-function readUrlFromEnv(): string {
-  const PLACEHOLDER = 'your-domain.com';
-  const FALLBACK = 'example.com';
-  try {
-    const envContent = fs.readFileSync('.env', 'utf-8');
-    const match = envContent.match(/^URL=(.+)$/m);
-    const url = match?.[1]?.trim();
-    if (url && url !== PLACEHOLDER) return url;
-  } catch {
-    // .env not found
-  }
-  logger.warn(
-    `URL not set or still placeholder in root .env — using '${FALLBACK}' for wrangler.jsonc domains. Update wrangler.jsonc after generation.`,
-  );
-  return FALLBACK;
-}
-
-function readProjectNameFromEnv(): string {
-  const PLACEHOLDER = 'your-project-name';
-  let value: string | undefined;
-  try {
-    const envContent = fs.readFileSync('.env', 'utf-8');
-    const match = envContent.match(/^PROJECT_NAME=(.+)$/m);
-    value = match?.[1]?.trim();
-  } catch {
-    // .env not found
-  }
-  if (!value || value === PLACEHOLDER) {
-    throw new Error(
-      'PROJECT_NAME is required in root .env and must not be the placeholder. ' +
-        'Run /onboard first, or set PROJECT_NAME=<kebab-case-name> in .env.',
-    );
-  }
-  return value;
-}
 
 export async function reactCloudflareAppGenerator(
   tree: Tree,
@@ -52,14 +14,33 @@ export async function reactCloudflareAppGenerator(
   const appName = options.name;
   const appDir = `apps/${appName}`;
   const description = options.description ?? `${appName} application`;
-  const url = readUrlFromEnv();
-  const projectName = readProjectNameFromEnv();
-  const stagingDomain = `staging.${url}`;
-  const productionDomain = url;
   const title = appName
     .split('-')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
+
+  // Deploy-time env-var substitution. PROJECT_NAME and URL are not baked into
+  // the generated wrangler.jsonc — they're passed on the wrangler CLI from the
+  // shell `.env` so the same wrangler.jsonc works across forks without edits.
+  const deployStaging = [
+    `npx wrangler deploy -e staging`,
+    `--name $PROJECT_NAME-staging-${appName}`,
+    `--var PROJECT_NAME:$PROJECT_NAME`,
+    `--domains staging.$URL`,
+  ].join(' ');
+
+  const deployProduction = [
+    `npx wrangler deploy -e production`,
+    `--name $PROJECT_NAME-production-${appName}`,
+    `--var PROJECT_NAME:$PROJECT_NAME`,
+    `--domains $URL`,
+  ].join(' ');
+
+  const deployPreview = [
+    `npx wrangler deploy -e preview`,
+    `--name $PROJECT_NAME-preview-${appName}`,
+    `--var PROJECT_NAME:$PROJECT_NAME`,
+  ].join(' ');
 
   addProjectConfiguration(tree, `apps/${appName}`, {
     name: `apps/${appName}`,
@@ -133,7 +114,7 @@ export async function reactCloudflareAppGenerator(
         configurations: {
           preview: {
             command: [
-              'WRANGLER_OUT=$(npx wrangler deploy -e preview --var PROJECT_NAME:$PROJECT_NAME 2>&1);',
+              `WRANGLER_OUT=$(${deployPreview} 2>&1);`,
               "VERSION_ID=$(echo \"$WRANGLER_OUT\" | grep -m1 'Current Version ID' | awk '{print $NF}');",
               '[ -n "$VERSION_ID" ] || { echo "$WRANGLER_OUT" >&2; echo \'Failed to extract Version ID\' >&2; exit 1; };',
               'SHORT_ID=$(echo "$VERSION_ID" | cut -d\'-\' -f1);',
@@ -142,14 +123,8 @@ export async function reactCloudflareAppGenerator(
               'echo PREVIEW_URL=https://$SHORT_ID-$BASE_DOMAIN',
             ],
           },
-          staging: {
-            command:
-              'npx wrangler deploy -e staging --var PROJECT_NAME:$PROJECT_NAME',
-          },
-          production: {
-            command:
-              'npx wrangler deploy -e production --var PROJECT_NAME:$PROJECT_NAME',
-          },
+          staging: { command: deployStaging },
+          production: { command: deployProduction },
         },
       },
       'deploy-dry-run': {
@@ -157,14 +132,8 @@ export async function reactCloudflareAppGenerator(
         dependsOn: ['build'],
         options: { cwd: '{projectRoot}' },
         configurations: {
-          staging: {
-            command:
-              'npx wrangler deploy -e staging --dry-run --var PROJECT_NAME:$PROJECT_NAME',
-          },
-          production: {
-            command:
-              'npx wrangler deploy -e production --dry-run --var PROJECT_NAME:$PROJECT_NAME',
-          },
+          staging: { command: `${deployStaging} --dry-run` },
+          production: { command: `${deployProduction} --dry-run` },
         },
       },
     },
@@ -174,9 +143,6 @@ export async function reactCloudflareAppGenerator(
     name: appName,
     title,
     description,
-    projectName,
-    stagingDomain,
-    productionDomain,
     tmpl: '',
   });
 

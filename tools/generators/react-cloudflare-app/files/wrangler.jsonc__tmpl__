@@ -33,7 +33,6 @@
   },
   "env": {
     "preview": {
-      "name": "<%= projectName %>-preview-<%= name %>",
       "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "staging"
@@ -47,7 +46,6 @@
       "preview_urls": true
     },
     "staging": {
-      "name": "<%= projectName %>-staging-<%= name %>",
       "vars": {
         "ENVIRONMENT": "staging"
       },
@@ -56,14 +54,9 @@
           "binding": "CONFIG_KV",
           "id": "<staging-kv-namespace-id>"
         }
-      ],
-      "route": {
-        "pattern": "<%= stagingDomain %>",
-        "custom_domain": true
-      }
+      ]
     },
     "production": {
-      "name": "<%= projectName %>-production-<%= name %>",
       "vars": {
         "ENVIRONMENT": "production"
       },
@@ -72,11 +65,7 @@
           "binding": "CONFIG_KV",
           "id": "<production-kv-namespace-id>"
         }
-      ],
-      "route": {
-        "pattern": "<%= productionDomain %>",
-        "custom_domain": true
-      }
+      ]
     }
   }
 }

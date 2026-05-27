@@ -8,23 +8,10 @@
   "workers_dev": false,
   "env": {
     "preview": {
-      "name": "<%= projectName %>-preview-<%= name %>",
       "workers_dev": true,
       "preview_urls": true
     },
-    "staging": {
-      "name": "<%= projectName %>-staging-<%= name %>",
-      "route": {
-        "pattern": "<%= stagingDomain %>",
-        "custom_domain": true
-      }
-    },
-    "production": {
-      "name": "<%= projectName %>-production-<%= name %>",
-      "route": {
-        "pattern": "<%= productionDomain %>",
-        "custom_domain": true
-      }
-    }
+    "staging": {},
+    "production": {}
   }
 }
