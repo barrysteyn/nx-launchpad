@@ -1,9 +1,9 @@
 {
-  "name": "libs/auth-node",
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "libs/auth",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
-  "root": "libs/auth/node",
-  "sourceRoot": "libs/auth/node/src",
+  "root": "libs/auth",
+  "sourceRoot": "libs/auth/src",
   "metadata": {
     "ci": {
       "profile": "default"

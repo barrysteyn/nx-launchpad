@@ -1,17 +1,9 @@
 import { jwtVerify, createRemoteJWKSet } from 'jose';
 import type { Context, MiddlewareHandler } from 'hono';
+import type { AuthPayload } from './types';
 
-export const ADMIN_ROLE = 'admin' as const;
-
-export interface AuthPayload {
-  id: string;
-  email: string;
-  // single-tenant mode (admin plugin)
-  role?: string | null;
-  // multi-tenant mode (organization plugin)
-  orgId?: string | null;
-  [key: string]: unknown;
-}
+export { ADMIN_ROLE } from './types';
+export type { AuthPayload } from './types';
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
@@ -21,7 +13,9 @@ export async function verifyToken(
 ): Promise<AuthPayload> {
   let JWKS = jwksCache.get(authBaseUrl);
   if (!JWKS) {
-    JWKS = createRemoteJWKSet(new URL(`${authBaseUrl}/api/auth/.well-known/jwks.json`));
+    JWKS = createRemoteJWKSet(
+      new URL(`${authBaseUrl}/api/auth/.well-known/jwks.json`),
+    );
     jwksCache.set(authBaseUrl, JWKS);
   }
   const { payload } = await jwtVerify(token, JWKS, {
@@ -44,7 +38,9 @@ export async function verify(
   if (looksLikeJwt(token)) {
     return verifyToken(token, authBaseUrl);
   }
-  throw new Error('Session tokens are not supported yet — only JWTs are accepted at this time.');
+  throw new Error(
+    'Session tokens are not supported yet — only JWTs are accepted at this time.',
+  );
 }
 
 export function jwtMiddleware(
@@ -57,7 +53,8 @@ export function jwtMiddleware(
     }
     const token = header.slice(7);
     try {
-      const url = typeof authBaseUrl === 'function' ? authBaseUrl(c) : authBaseUrl;
+      const url =
+        typeof authBaseUrl === 'function' ? authBaseUrl(c) : authBaseUrl;
       const user = await verifyToken(token, url);
       c.set('user', user);
       await next();
