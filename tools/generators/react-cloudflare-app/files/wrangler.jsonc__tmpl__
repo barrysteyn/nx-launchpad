@@ -3,7 +3,7 @@
   "compatibility_date": "2025-01-01",
   "main": "src/worker/index.ts",
   "vars": {
-    "ENVIRONMENT": "development"
+    "ENVIRONMENT": "local"
   },
   "kv_namespaces": [
     {
@@ -33,6 +33,7 @@
   },
   "env": {
     "preview": {
+      "name": "<%= projectName %>-preview-<%= name %>",
       "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "staging"
@@ -46,6 +47,7 @@
       "preview_urls": true
     },
     "staging": {
+      "name": "<%= projectName %>-staging-<%= name %>",
       "vars": {
         "ENVIRONMENT": "staging"
       },
@@ -57,6 +59,7 @@
       ]
     },
     "production": {
+      "name": "<%= projectName %>-production-<%= name %>",
       "vars": {
         "ENVIRONMENT": "production"
       },

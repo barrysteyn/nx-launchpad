@@ -4,8 +4,28 @@ import {
   generateFiles,
   Tree,
 } from '@nx/devkit';
+import * as fs from 'fs';
 import * as path from 'path';
 import type { AstroCloudflareAppGeneratorSchema } from './schema';
+
+function readProjectNameFromEnv(): string {
+  const PLACEHOLDER = 'your-project-name';
+  let value: string | undefined;
+  try {
+    const envContent = fs.readFileSync('.env', 'utf-8');
+    const match = envContent.match(/^PROJECT_NAME=(.+)$/m);
+    value = match?.[1]?.trim();
+  } catch {
+    // .env not found
+  }
+  if (!value || value === PLACEHOLDER) {
+    throw new Error(
+      'PROJECT_NAME is required in root .env and must not be the placeholder. ' +
+        'Run /onboard first, or set PROJECT_NAME=<kebab-case-name> in .env.',
+    );
+  }
+  return value;
+}
 
 export async function astroCloudflareAppGenerator(
   tree: Tree,
@@ -14,35 +34,11 @@ export async function astroCloudflareAppGenerator(
   const appName = options.name;
   const appDir = `apps/${appName}`;
   const description = options.description ?? `${appName} application`;
+  const projectName = readProjectNameFromEnv();
   const title = appName
     .split('-')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
-
-  // Deploy-time env-var substitution. PROJECT_NAME and URL come from the shell
-  // `.env` at deploy time — not baked into wrangler.jsonc — so the same
-  // generated file works across forks without edits. Domain options on the
-  // generator override the default `staging.$URL` / `$URL` patterns and are
-  // taken as literal strings (the shell does not re-evaluate `$URL` inside them).
-  const stagingDomain = options.stagingDomain ?? 'staging.$URL';
-  const productionDomain = options.productionDomain ?? '$URL';
-
-  const deployStaging = [
-    `npx wrangler deploy -e staging`,
-    `--name $PROJECT_NAME-staging-${appName}`,
-    `--domains ${stagingDomain}`,
-  ].join(' ');
-
-  const deployProduction = [
-    `npx wrangler deploy -e production`,
-    `--name $PROJECT_NAME-production-${appName}`,
-    `--domains ${productionDomain}`,
-  ].join(' ');
-
-  const deployPreview = [
-    `npx wrangler deploy -e preview`,
-    `--name $PROJECT_NAME-preview-${appName}`,
-  ].join(' ');
 
   addProjectConfiguration(tree, `apps/${appName}`, {
     name: `apps/${appName}`,
@@ -74,7 +70,7 @@ export async function astroCloudflareAppGenerator(
         executor: 'nx:run-commands',
         options: { command: 'npx astro build', cwd: '{projectRoot}' },
       },
-      dev: {
+      serve: {
         executor: 'nx:run-commands',
         options: { command: 'npx astro dev', cwd: '{projectRoot}' },
       },
@@ -85,7 +81,7 @@ export async function astroCloudflareAppGenerator(
         configurations: {
           preview: {
             command: [
-              `WRANGLER_OUT=$(${deployPreview} 2>&1);`,
+              'WRANGLER_OUT=$(npx wrangler deploy -e preview 2>&1);',
               "VERSION_ID=$(echo \"$WRANGLER_OUT\" | grep -m1 'Current Version ID' | awk '{print $NF}');",
               '[ -n "$VERSION_ID" ] || { echo "$WRANGLER_OUT" >&2; echo \'Failed to extract Version ID\' >&2; exit 1; };',
               'SHORT_ID=$(echo "$VERSION_ID" | cut -d\'-\' -f1);',
@@ -94,17 +90,12 @@ export async function astroCloudflareAppGenerator(
               'echo PREVIEW_URL=https://$SHORT_ID-$BASE_DOMAIN',
             ],
           },
-          staging: { command: deployStaging },
-          production: { command: deployProduction },
-        },
-      },
-      'deploy-dry-run': {
-        executor: 'nx:run-commands',
-        dependsOn: ['build'],
-        options: { cwd: '{projectRoot}' },
-        configurations: {
-          staging: { command: `${deployStaging} --dry-run` },
-          production: { command: `${deployProduction} --dry-run` },
+          staging: {
+            command: `npx wrangler deploy -e staging --domains ${appName}.staging.$URL`,
+          },
+          production: {
+            command: `npx wrangler deploy -e production --domains ${appName}.$URL`,
+          },
         },
       },
     },
@@ -114,6 +105,7 @@ export async function astroCloudflareAppGenerator(
     name: appName,
     title,
     description,
+    projectName,
     tmpl: '',
   });
 
