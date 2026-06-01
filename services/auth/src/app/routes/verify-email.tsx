@@ -9,15 +9,19 @@ export const Route = createFileRoute('/verify-email')({
 function VerifyEmailPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   async function handleResend(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError('');
+    setLoading(true);
     const { error: err } = await authClient.sendVerificationEmail({
       email,
-      callbackURL: '/callback',
+      callbackURL: '/',
     });
+    setLoading(false);
     if (err) setError(err.message ?? 'Failed to resend');
     else setSent(true);
   }
@@ -56,9 +60,10 @@ function VerifyEmailPage() {
           </div>
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-blue-700"
+            disabled={loading}
+            className="w-full bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Resend verification email
+            {loading ? 'Sending…' : 'Resend verification email'}
           </button>
         </form>
       )}

@@ -16,22 +16,26 @@ Always use these skills for setup and teardown — they handle every step:
 | `src/worker/schema.ts`        | Drizzle schema (auto-generated — do not edit manually)                                                                                                                                                             |
 | `src/worker/db.ts`            | `createDb(env)` factory — fresh postgres.js client + Drizzle instance per request (Workers I/O isolation forbids reuse across requests). Returns `{ client, db }` so the caller can `ctx.waitUntil(client.end())`. |
 | `src/worker/types.ts`         | `Bindings` interface — declares the `HYPERDRIVE` binding (the Hyperdrive config exposed to the Worker) and all other Cloudflare Worker env bindings                                                                |
-| `src/worker/auth.generate.ts` | Stub env for `npx @better-auth/cli generate` — reads `multitenancyEnabled` from `package.json`                                                                                                                     |
-| `package.json`                | Single source of truth for `multitenancyEnabled` (boolean)                                                                                                                                                         |
+| `src/worker/auth.generate.ts` | Stub env for `npx @better-auth/cli generate`                                                                                                                                                                       |
 | `schema/0000_init.sql`        | DB migration applied via `db-migrate` target                                                                                                                                                                       |
 | `wrangler.jsonc`              | Cloudflare Worker config — staging and production environments                                                                                                                                                     |
 | `infra/`                      | Terraform for Neon Postgres project + Cloudflare Hyperdrive config                                                                                                                                                 |
 
-## Authorization mode
+## Authorization model
 
-Controlled by `"multitenancyEnabled"` in `package.json` (boolean). This is the **only** place to change the mode.
+Both better-auth plugins run together:
 
-- `false` (default) → `admin` plugin → JWT: `{ id, email, role }`
-- `true` → `organization` plugin → JWT: `{ id, email, orgId }`
+- `organization` plugin — businesses are organizations; users hold per-org roles (`owner`, `admin`, `member`)
+- `admin` plugin — adds a global `role` column on `user` (independent of any org membership) plus impersonation endpoints
 
-After changing the flag, run `npx nx run services/auth:db-generate` to regenerate the schema, then `db-migrate` to apply it. **Do not flip this on an existing populated database without a manual migration.**
+JWT payload is unified: `{ id, email, role, orgId }`. Internal staff (`role: 'admin'`) impersonate a tenant user via `admin.impersonateUser({ userId })` — the stock flow records `session.impersonatedBy` for audit, and `admin.stopImpersonating()` restores the original session.
 
-The deploy targets inject `MULTITENANCY_ENABLED` at runtime via `--var MULTITENANCY_ENABLED:$(node -e "...")` — never hardcode it in `wrangler.jsonc`.
+After plugin changes, regenerate the schema:
+
+```bash
+npx nx run services/auth:db-generate
+npx nx run services/auth:db-migrate:<env>
+```
 
 ## BETTER_AUTH_SECRETS format
 
@@ -82,7 +86,5 @@ npx nx run services/auth:deploy-dry-run:staging    # wrangler deploy --dry-run
 
 - **`prepare: false` in `db.ts`** — required because Hyperdrive's statement cache and postgres.js's prepared-statement protocol conflict. Leaving `prepare: true` (default) yields intermittent "prepared statement does not exist" errors.
 - **Empty `BETTER_AUTH_SECRETS`**: wrangler secret set to empty string causes a 500 on every request. Check with `npx wrangler secret list -e staging`.
-- **`tsconfig.worker.json`** needs `"resolveJsonModule": true` for the `package.json` import in `auth.generate.ts`.
 - **Auth does not run locally** — session cookies require HTTPS scoped to `.$URL`. Point local apps at staging via `VITE_AUTH_URL`.
-- **`afterAddMember` hook** casts `.set()` as `Record<string, unknown>` to avoid TypeScript errors when the schema doesn't include `activeOrganizationId` (single-tenant mode). This is safe because the hook only runs when `isMultiTenant` is true.
 - **Email handlers use `ctx.waitUntil(sendEmail(...))`** — in Cloudflare Workers, any promise not tied to `ctx.waitUntil()` may be cancelled once the response is sent. A fire-and-forget `void sendEmail(...)` silently drops the SES request: no email arrives, no error surfaces, nothing in `wrangler tail` (cancellation isn't a rejection).

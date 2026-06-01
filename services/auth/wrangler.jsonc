@@ -16,7 +16,10 @@
     "staging": {
       "name": "auth-staging",
       "vars": {
-        "ENVIRONMENT": "staging"
+        "ENVIRONMENT": "staging",
+        "BETTER_AUTH_URL": "https://auth.staging.$URL",
+        "TRUSTED_ORIGINS": "https://staging.$URL,https://*.staging.$URL,http://local.staging.$URL:5175",
+        "FROM_EMAIL": "noreply@staging.$URL"
       },
       "hyperdrive": [
         {
@@ -24,11 +27,19 @@
           "id": "<placeholder-hyperdrive-id>"
         }
       ]
+      // route.pattern is intentionally omitted — the deploy target passes
+      // --domains auth.<env>.$URL on the CLI so the shell expands $URL
+      // before wrangler reads it. Adding a `route` here would re-introduce
+      // the literal $URL into config.route, and wrangler concatenates
+      // config.route with --domains rather than replacing it.
     },
     "production": {
       "name": "auth-production",
       "vars": {
-        "ENVIRONMENT": "production"
+        "ENVIRONMENT": "production",
+        "BETTER_AUTH_URL": "https://auth.$URL",
+        "TRUSTED_ORIGINS": "https://$URL",
+        "FROM_EMAIL": "noreply@$URL"
       },
       "hyperdrive": [
         {

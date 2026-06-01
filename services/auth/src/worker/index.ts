@@ -4,9 +4,9 @@ import { cors } from 'hono/cors';
 import { createAuth } from './auth';
 import { createDb } from './db';
 import { getOriginMatcher } from './origin-matcher';
-import type { Bindings, Variables } from './types';
+import type { Bindings } from './types';
 
-const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+const app = new Hono<{ Bindings: Bindings }>();
 
 app.use('*', (c, next) => {
   const matchOrigin = getOriginMatcher(c.env.TRUSTED_ORIGINS);
@@ -24,7 +24,7 @@ app.use('*', (c, next) => {
 // `ctx.waitUntil(client.end())` lets postgres.js close cleanly after the
 // response is returned, so Hyperdrive can recycle the upstream connection.
 async function dispatchToAuth(
-  c: Context<{ Bindings: Bindings; Variables: Variables }>,
+  c: Context<{ Bindings: Bindings }>,
   request: Request,
 ) {
   const { client, db } = createDb(c.env);
@@ -35,24 +35,10 @@ async function dispatchToAuth(
   }
 }
 
-const handleAuth = (c: Context<{ Bindings: Bindings; Variables: Variables }>) =>
-  dispatchToAuth(c, c.req.raw);
-
-// better-auth interprets its `jwksPath` config as relative to the auth base
-// (`/api/auth`), so the standards-compliant /.well-known/jwks.json path
-// needs a URL rewrite before forwarding into better-auth's internal router.
-const handleJwksAlias = (
-  c: Context<{ Bindings: Bindings; Variables: Variables }>,
-) => {
-  const url = new URL(c.req.url);
-  url.pathname = '/api/auth/.well-known/jwks.json';
-  return dispatchToAuth(c, new Request(url, c.req.raw));
-};
-
 // JWKS publishers conventionally send Cache-Control so JOSE clients cache
 // the key set between verifications. better-auth doesn't set one today.
 const ensureJwksCacheHeader = async (
-  c: Context<{ Bindings: Bindings; Variables: Variables }>,
+  c: Context<{ Bindings: Bindings }>,
   next: () => Promise<void>,
 ) => {
   await next();
@@ -70,7 +56,15 @@ const ensureJwksCacheHeader = async (
 app.use('/.well-known/jwks.json', ensureJwksCacheHeader);
 app.use('/api/auth/.well-known/jwks.json', ensureJwksCacheHeader);
 
-app.on(['GET', 'POST'], '/api/auth/*', handleAuth);
-app.get('/.well-known/jwks.json', handleJwksAlias);
+app.on(['GET', 'POST'], '/api/auth/*', (c) => dispatchToAuth(c, c.req.raw));
+
+// better-auth interprets its `jwksPath` config as relative to the auth base
+// (`/api/auth`), so the standards-compliant /.well-known/jwks.json path needs
+// a URL rewrite before forwarding into better-auth's internal router.
+app.get('/.well-known/jwks.json', (c) => {
+  const url = new URL(c.req.url);
+  url.pathname = '/api/auth/.well-known/jwks.json';
+  return dispatchToAuth(c, new Request(url, c.req.raw));
+});
 
 export default app;

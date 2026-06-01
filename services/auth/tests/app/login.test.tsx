@@ -1,13 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRouter,
+} from '@tanstack/react-router';
 import { routeTree } from '../../src/app/routeTree.gen';
 
 vi.mock('../../src/app/lib/auth-client', () => ({
   authClient: {
     signIn: {
       email: vi.fn(),
-      magicLink: vi.fn(),
     },
   },
 }));
@@ -21,12 +24,28 @@ function renderAtPath(path: string) {
 describe('Login page', () => {
   it('renders email and password fields', async () => {
     renderAtPath('/login');
-    expect(await screen.findByLabelText(/email/i)).toBeInTheDocument();
-    expect(await screen.findByLabelText(/password/i)).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText(/email/i, { selector: 'input' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText(/password/i, { selector: 'input' }),
+    ).toBeInTheDocument();
   });
 
-  it('renders a magic link tab', async () => {
+  it('renders a sign-in submit button', async () => {
     renderAtPath('/login');
-    expect(await screen.findByRole('tab', { name: /magic link/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /sign in/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('links to signup and reset-password', async () => {
+    renderAtPath('/login');
+    expect(
+      await screen.findByRole('link', { name: /create an account/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: /forgot/i }),
+    ).toBeInTheDocument();
   });
 });

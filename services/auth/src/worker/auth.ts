@@ -9,56 +9,63 @@ import { pbkdf2Password } from './password-pbkdf2';
 import { createAfterAddMember } from './org-hooks';
 import { parseSecrets } from './secrets-parser';
 import type { Bindings } from './types';
+import pkg from '../../package.json' with { type: 'json' };
+
+// Read at module load. Vite resolves the JSON at build time so the flag is
+// inlined as a constant — no runtime file I/O.
+const multitenancyEnabled = pkg.multitenancyEnabled === true;
 
 // Per-request factory. Cloudflare Workers' I/O isolation rule forbids reusing
 // an I/O object across requests, and the better-auth instance holds a reference
 // to the Drizzle adapter which holds a reference to the postgres.js client.
-// So the entire auth instance must be rebuilt for every request. The env-string
-// parsers below are still safe to cache at module scope because they hold no
-// I/O — only static derived data.
+// So the entire auth instance must be rebuilt for every request.
 
-const trustedOriginsCache = new Map<string, string[]>();
-
-function parseTrustedOrigins(raw: string): string[] {
-  const cached = trustedOriginsCache.get(raw);
-  if (cached) return cached;
-  const parsed = raw.split(',');
-  trustedOriginsCache.set(raw, parsed);
-  return parsed;
-}
-
-function activeOrgId(session: unknown): string | null {
-  return (
-    ((session as Record<string, unknown>).activeOrganizationId as
-      | string
-      | undefined) ?? null
-  );
-}
-
-function userRole(user: unknown): string | null {
-  return ((user as Record<string, unknown>).role as string | undefined) ?? null;
+// Drop the first label of the auth hostname to get the parent domain that
+// should own the session cookie. Without this, better-auth's default scope
+// is `auth.staging.<APEX>` itself, which doesn't cover sibling consumer
+// hostnames like `staging.<APEX>` or `local.staging.<APEX>` — sign-in
+// succeeds, cookie is set, but never reaches the consumer page → auth loop.
+//
+// Examples:
+//   auth.staging.trymarketpilot.com → .staging.trymarketpilot.com
+//     (covers staging.X, *.staging.X — local.staging.X for dev)
+//   auth.trymarketpilot.com → .trymarketpilot.com
+//     (covers X, *.X)
+//   localhost → undefined (host-only cookie, fine for same-host dev)
+function deriveCookieDomain(baseURL: string): string | undefined {
+  const host = new URL(baseURL).hostname;
+  const parts = host.split('.');
+  if (parts.length < 2) return undefined;
+  parts.shift();
+  return '.' + parts.join('.');
 }
 
 export function createAuth(
   env: Bindings,
   dbInstance: PostgresJsDatabase<typeof schema>,
   ctx: ExecutionContext,
+  options?: { forceMultitenancy?: boolean },
 ): ReturnType<typeof betterAuth> {
-  const isMultiTenant = env.MULTITENANCY_ENABLED === 'true';
-
+  const sesEnabled = !!env.AWS_SES_ACCESS_KEY;
+  // forceMultitenancy is used by `auth.generate.ts` so schema generation
+  // always emits the org tables regardless of the runtime flag — flipping
+  // `multitenancyEnabled` then never requires a DB migration.
+  const isMultitenancy = options?.forceMultitenancy ?? multitenancyEnabled;
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
-    trustedOrigins: parseTrustedOrigins(env.TRUSTED_ORIGINS),
+    trustedOrigins: env.TRUSTED_ORIGINS.split(','),
     secrets: parseSecrets(env.BETTER_AUTH_SECRETS),
 
     database: drizzleAdapter(dbInstance, { provider: 'pg', schema }),
 
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification:
-        env.ENVIRONMENT === 'production' || !!env.AWS_SES_ACCESS_KEY,
+      // Only require verification when we can actually deliver the email.
+      // Without this gate a prod deploy missing AWS_SES would silently lock
+      // out every new signup with no way to request a resend.
+      requireEmailVerification: sesEnabled,
       ...(env.ENVIRONMENT !== 'production' && { password: pbkdf2Password }),
-      ...(env.AWS_SES_ACCESS_KEY && {
+      ...(sesEnabled && {
         sendResetPassword: async ({ user, url }) => {
           ctx.waitUntil(
             sendEmail(
@@ -71,7 +78,7 @@ export function createAuth(
     },
 
     emailVerification: {
-      ...(env.AWS_SES_ACCESS_KEY && {
+      ...(sesEnabled && {
         sendVerificationEmail: async ({ user, url }) => {
           ctx.waitUntil(
             sendEmail(
@@ -81,14 +88,14 @@ export function createAuth(
           );
         },
       }),
-      sendOnSignUp: !!env.AWS_SES_ACCESS_KEY,
+      sendOnSignUp: sesEnabled,
       autoSignInAfterVerification: true,
     },
 
     socialProviders: {},
 
     plugins: [
-      ...(isMultiTenant
+      ...(isMultitenancy
         ? [
             organization({
               organizationHooks: {
@@ -96,30 +103,33 @@ export function createAuth(
               },
             }),
           ]
-        : [admin()]),
+        : []),
+      admin(),
       jwt({
         jwt: {
           expirationTime: '1h',
           issuer: env.BETTER_AUTH_URL,
           audience: env.BETTER_AUTH_URL,
-          definePayload: isMultiTenant
-            ? ({ user, session }) => ({
-                id: user.id,
-                email: user.email,
-                orgId: activeOrgId(session),
-              })
-            : ({ user }) => ({
-                id: user.id,
-                email: user.email,
-                role: userRole(user),
-              }),
+          definePayload: ({ user, session }) => ({
+            id: user.id,
+            email: user.email,
+            role:
+              ((user as Record<string, unknown>).role as string | undefined) ??
+              null,
+            ...(isMultitenancy && {
+              orgId:
+                ((session as Record<string, unknown>).activeOrganizationId as
+                  | string
+                  | undefined) ?? null,
+            }),
+          }),
         },
         jwks: {
           keyPairConfig: { alg: 'EdDSA' },
           jwksPath: '/.well-known/jwks.json',
         },
       }),
-      ...(env.AWS_SES_ACCESS_KEY
+      ...(sesEnabled
         ? [
             magicLink({
               sendMagicLink: async ({ email, url }) => {
@@ -137,9 +147,26 @@ export function createAuth(
     ],
 
     advanced: {
-      crossSubDomainCookies: { enabled: true },
+      crossSubDomainCookies: {
+        enabled: true,
+        domain: deriveCookieDomain(env.BETTER_AUTH_URL),
+      },
+      // SameSite=None on non-production so the cookie can travel cross-scheme.
+      // Local dev runs at http://local.staging.<APEX>:5175 and talks to
+      // https://auth.staging.<APEX>; with SameSite=Lax the browser treats
+      // that HTTP→HTTPS hop as cross-site (schemeful-same-site, default in
+      // Chrome) and refuses to attach the cookie → auth loop. SameSite=None
+      // bypasses that gate. Defense-in-depth is still in place via
+      // better-auth's originCheck middleware (validates Origin against
+      // trustedOrigins). Production keeps better-auth's strict defaults
+      // (SameSite=Lax + Secure).
       ...(env.ENVIRONMENT !== 'production' && {
-        defaultCookieAttributes: { sameSite: 'none' },
+        defaultCookieAttributes: {
+          sameSite: 'none',
+          // Development additionally drops Secure since the local auth worker
+          // (if ever run) would serve over HTTP. Staging keeps Secure.
+          ...(env.ENVIRONMENT === 'development' && { secure: false }),
+        },
       }),
     },
   }) as unknown as ReturnType<typeof betterAuth>;

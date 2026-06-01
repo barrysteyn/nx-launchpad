@@ -1,11 +1,5 @@
-import { createAuthClient } from 'better-auth/client';
-import {
-  jwtClient,
-  magicLinkClient,
-  adminClient,
-} from 'better-auth/client/plugins';
+import { createBrowserAuthClient } from 'libs/auth/client';
 
-export const authClient = createAuthClient({
-  baseURL: import.meta.env.VITE_AUTH_URL,
-  plugins: [jwtClient(), magicLinkClient(), adminClient()],
-});
+export const authClient = createBrowserAuthClient(
+  import.meta.env.VITE_AUTH_URL,
+);
