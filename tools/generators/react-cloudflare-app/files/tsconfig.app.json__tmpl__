@@ -18,7 +18,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "libs/auth-browser": ["../../libs/auth/browser/src/index.ts"]
+      "libs/auth/*": ["../../libs/auth/src/*"]
     }
   },
   "include": ["src/app"]

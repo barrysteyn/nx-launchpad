@@ -19,8 +19,10 @@
     "types": ["@cloudflare/workers-types", "vite/client"],
     "paths": {
       "libs/utils-node": ["../../libs/utils/node/src/index.ts"],
-      "libs/auth-node": ["../../libs/auth/node/src/index.ts"],
-      "libs/config-loader-node": ["../../libs/config-loader/node/src/cloudflare.ts"],
+      "libs/auth/*": ["../../libs/auth/src/*"],
+      "libs/config-loader-node": [
+        "../../libs/config-loader/node/src/cloudflare.ts"
+      ],
       "@framework/*": ["./framework/*"],
       "@schema/*": ["./src/schema/*"],
       "@api/*": ["./src/api/*"]

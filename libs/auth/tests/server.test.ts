@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeAll } from 'vitest';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { Hono } from 'hono';
-import { verify, verifyToken, jwtMiddleware } from '../src/verify';
+import { verify, verifyToken, jwtMiddleware } from '../src/server';
 
 let privateKey: CryptoKey;
 let publicKey: CryptoKey;
@@ -29,9 +29,11 @@ describe('verifyToken', () => {
   it('returns payload for a valid token', async () => {
     const token = await mintToken();
     const mockJwks = vi.fn().mockResolvedValue({ keys: [publicJwk] });
-    global.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({ json: mockJwks, ok: true, status: 200 } as Response),
-    );
+    global.fetch = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve({ json: mockJwks, ok: true, status: 200 } as Response),
+      );
 
     const payload = await verifyToken(token, BASE_URL);
     expect(payload.id).toBe('user-1');
@@ -47,9 +49,11 @@ describe('verifyToken', () => {
       .sign(privateKey);
 
     const mockJwks = vi.fn().mockResolvedValue({ keys: [publicJwk] });
-    global.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({ json: mockJwks, ok: true, status: 200 } as Response),
-    );
+    global.fetch = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve({ json: mockJwks, ok: true, status: 200 } as Response),
+      );
 
     await expect(verifyToken(token, BASE_URL)).rejects.toThrow();
   });

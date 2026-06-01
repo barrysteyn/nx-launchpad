@@ -1,15 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from './schema';
 
 // Hook fired by better-auth's organization plugin when a user is added to an
-// organization. We set `activeOrganizationId` on all that user's sessions so
-// subsequent JWTs carry the org context without requiring a client-side
-// `setActive()` call.
-//
-// The cast to Record<string, unknown> avoids a TS error when the schema
-// doesn't include `activeOrganizationId` (single-tenant mode) — this code
-// path only runs when isMultiTenant is true, so the column exists at runtime.
+// organization. Seed `activeOrganizationId` on sessions that have none yet —
+// only when NULL, so adding a user to a second org never hijacks the active-org
+// context of their existing sessions (which would silently switch a logged-in
+// tab from tenant A to tenant B).
 export function createAfterAddMember(
   db: PostgresJsDatabase<typeof schema>,
 ): (args: {
@@ -19,7 +16,12 @@ export function createAfterAddMember(
   return async ({ user, organization }) => {
     await db
       .update(schema.session)
-      .set({ activeOrganizationId: organization.id } as Record<string, unknown>)
-      .where(eq(schema.session.userId, user.id));
+      .set({ activeOrganizationId: organization.id })
+      .where(
+        and(
+          eq(schema.session.userId, user.id),
+          isNull(schema.session.activeOrganizationId),
+        ),
+      );
   };
 }

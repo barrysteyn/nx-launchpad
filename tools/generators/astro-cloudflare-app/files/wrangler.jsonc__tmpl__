@@ -8,10 +8,15 @@
   "workers_dev": false,
   "env": {
     "preview": {
+      "name": "<%= projectName %>-preview-<%= name %>",
       "workers_dev": true,
       "preview_urls": true
     },
-    "staging": {},
-    "production": {}
+    "staging": {
+      "name": "<%= projectName %>-staging-<%= name %>"
+    },
+    "production": {
+      "name": "<%= projectName %>-production-<%= name %>"
+    }
   }
 }

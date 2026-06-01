@@ -11,7 +11,12 @@ const hasAppRoutes = existsSync('./src/app/routes/__root.tsx');
 export default defineConfig({
   resolve: {
     alias: {
-      'libs/utils-node': resolve(__dirname, '../../libs/utils/node/src/index.ts'),
+      'libs/utils-node': resolve(
+        __dirname,
+        '../../libs/utils/node/src/index.ts',
+      ),
+      'libs/styles': resolve(__dirname, '../../libs/styles'),
+      'libs/auth': resolve(__dirname, '../../libs/auth/src'),
     },
   },
   plugins: [

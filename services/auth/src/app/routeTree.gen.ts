@@ -8,171 +8,161 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as VerifyEmailRouteImport } from './routes/verify-email'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as ResetPasswordConfirmRouteImport } from './routes/reset-password/confirm'
+import { Route as rootRouteImport } from './routes/__root';
+import { Route as VerifyEmailRouteImport } from './routes/verify-email';
+import { Route as SignupRouteImport } from './routes/signup';
+import { Route as LoginRouteImport } from './routes/login';
+import { Route as IndexRouteImport } from './routes/index';
+import { Route as ResetPasswordIndexRouteImport } from './routes/reset-password/index';
+import { Route as ResetPasswordConfirmRouteImport } from './routes/reset-password/confirm';
 
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
   getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
+const ResetPasswordIndexRoute = ResetPasswordIndexRouteImport.update({
+  id: '/reset-password/',
+  path: '/reset-password/',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ResetPasswordConfirmRoute = ResetPasswordConfirmRouteImport.update({
-  id: '/confirm',
-  path: '/confirm',
-  getParentRoute: () => ResetPasswordRoute,
-} as any)
+  id: '/reset-password/confirm',
+  path: '/reset-password/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRouteWithChildren
-  '/signup': typeof SignupRoute
-  '/verify-email': typeof VerifyEmailRoute
-  '/reset-password/confirm': typeof ResetPasswordConfirmRoute
+  '/': typeof IndexRoute;
+  '/login': typeof LoginRoute;
+  '/signup': typeof SignupRoute;
+  '/verify-email': typeof VerifyEmailRoute;
+  '/reset-password/confirm': typeof ResetPasswordConfirmRoute;
+  '/reset-password/': typeof ResetPasswordIndexRoute;
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRouteWithChildren
-  '/signup': typeof SignupRoute
-  '/verify-email': typeof VerifyEmailRoute
-  '/reset-password/confirm': typeof ResetPasswordConfirmRoute
+  '/': typeof IndexRoute;
+  '/login': typeof LoginRoute;
+  '/signup': typeof SignupRoute;
+  '/verify-email': typeof VerifyEmailRoute;
+  '/reset-password/confirm': typeof ResetPasswordConfirmRoute;
+  '/reset-password': typeof ResetPasswordIndexRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRouteWithChildren
-  '/signup': typeof SignupRoute
-  '/verify-email': typeof VerifyEmailRoute
-  '/reset-password/confirm': typeof ResetPasswordConfirmRoute
+  __root__: typeof rootRouteImport;
+  '/': typeof IndexRoute;
+  '/login': typeof LoginRoute;
+  '/signup': typeof SignupRoute;
+  '/verify-email': typeof VerifyEmailRoute;
+  '/reset-password/confirm': typeof ResetPasswordConfirmRoute;
+  '/reset-password/': typeof ResetPasswordIndexRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
+  fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | '/'
     | '/login'
-    | '/reset-password'
     | '/signup'
     | '/verify-email'
     | '/reset-password/confirm'
-  fileRoutesByTo: FileRoutesByTo
+    | '/reset-password/';
+  fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
     | '/login'
-    | '/reset-password'
     | '/signup'
     | '/verify-email'
     | '/reset-password/confirm'
+    | '/reset-password';
   id:
     | '__root__'
     | '/'
     | '/login'
-    | '/reset-password'
     | '/signup'
     | '/verify-email'
     | '/reset-password/confirm'
-  fileRoutesById: FileRoutesById
+    | '/reset-password/';
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  LoginRoute: typeof LoginRoute
-  ResetPasswordRoute: typeof ResetPasswordRouteWithChildren
-  SignupRoute: typeof SignupRoute
-  VerifyEmailRoute: typeof VerifyEmailRoute
+  IndexRoute: typeof IndexRoute;
+  LoginRoute: typeof LoginRoute;
+  SignupRoute: typeof SignupRoute;
+  VerifyEmailRoute: typeof VerifyEmailRoute;
+  ResetPasswordConfirmRoute: typeof ResetPasswordConfirmRoute;
+  ResetPasswordIndexRoute: typeof ResetPasswordIndexRoute;
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
     '/verify-email': {
-      id: '/verify-email'
-      path: '/verify-email'
-      fullPath: '/verify-email'
-      preLoaderRoute: typeof VerifyEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/verify-email';
+      path: '/verify-email';
+      fullPath: '/verify-email';
+      preLoaderRoute: typeof VerifyEmailRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/signup';
+      path: '/signup';
+      fullPath: '/signup';
+      preLoaderRoute: typeof SignupRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/login';
+      path: '/login';
+      fullPath: '/login';
+      preLoaderRoute: typeof LoginRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/';
+      path: '/';
+      fullPath: '/';
+      preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/reset-password/': {
+      id: '/reset-password/';
+      path: '/reset-password';
+      fullPath: '/reset-password/';
+      preLoaderRoute: typeof ResetPasswordIndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/reset-password/confirm': {
-      id: '/reset-password/confirm'
-      path: '/confirm'
-      fullPath: '/reset-password/confirm'
-      preLoaderRoute: typeof ResetPasswordConfirmRouteImport
-      parentRoute: typeof ResetPasswordRoute
-    }
+      id: '/reset-password/confirm';
+      path: '/reset-password/confirm';
+      fullPath: '/reset-password/confirm';
+      preLoaderRoute: typeof ResetPasswordConfirmRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
-
-interface ResetPasswordRouteChildren {
-  ResetPasswordConfirmRoute: typeof ResetPasswordConfirmRoute
-}
-
-const ResetPasswordRouteChildren: ResetPasswordRouteChildren = {
-  ResetPasswordConfirmRoute: ResetPasswordConfirmRoute,
-}
-
-const ResetPasswordRouteWithChildren = ResetPasswordRoute._addFileChildren(
-  ResetPasswordRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
-  ResetPasswordRoute: ResetPasswordRouteWithChildren,
   SignupRoute: SignupRoute,
   VerifyEmailRoute: VerifyEmailRoute,
-}
+  ResetPasswordConfirmRoute: ResetPasswordConfirmRoute,
+  ResetPasswordIndexRoute: ResetPasswordIndexRoute,
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();

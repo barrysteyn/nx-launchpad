@@ -34,6 +34,12 @@ describe('parseSecrets', () => {
     expect(() => parseSecrets('-1:abc')).toThrow(/non-negative integer/);
   });
 
+  it('throws when the version has a numeric prefix followed by garbage', () => {
+    // Regression: parseInt('1abc', 10) returns 1; without strict validation
+    // the entry would be silently accepted as version 1.
+    expect(() => parseSecrets('1abc:def')).toThrow(/non-negative integer/);
+  });
+
   it('throws when the value is empty', () => {
     expect(() => parseSecrets('1:')).toThrow(/Empty secret value/);
   });

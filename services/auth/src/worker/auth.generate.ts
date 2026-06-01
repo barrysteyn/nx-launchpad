@@ -2,7 +2,6 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { createAuth } from './auth';
 import * as schema from './schema';
 import type { Bindings } from './types';
-import pkg from '../../package.json';
 
 // Stub env + stub Drizzle instance used only by `npx @better-auth/cli generate`
 // for schema generation. The CLI introspects the auth config in memory and never
@@ -10,7 +9,6 @@ import pkg from '../../package.json';
 const stubEnv: Bindings = {
   ENVIRONMENT: 'development',
   PROJECT_NAME: 'stub',
-  MULTITENANCY_ENABLED: pkg.multitenancyEnabled ? 'true' : 'false',
   BETTER_AUTH_URL: 'http://localhost',
   TRUSTED_ORIGINS: 'http://localhost',
   BETTER_AUTH_SECRETS: '1:stub',
@@ -27,4 +25,9 @@ const stubDb = drizzle.mock({ schema });
 // CLI generate never invokes email handlers.
 const stubCtx = { waitUntil: () => {} } as unknown as ExecutionContext;
 
-export default createAuth(stubEnv, stubDb, stubCtx);
+// Force multitenancy ON during schema generation so the regenerated schema
+// always contains the org tables — independent of the package.json flag.
+// This keeps "flipping multitenancyEnabled never requires a migration" true.
+export default createAuth(stubEnv, stubDb, stubCtx, {
+  forceMultitenancy: true,
+});

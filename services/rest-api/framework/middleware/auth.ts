@@ -1,5 +1,5 @@
 import { createMiddleware } from 'hono/factory';
-import { jwtMiddleware, type AuthPayload } from 'libs/auth-node';
+import { jwtMiddleware, type AuthPayload } from 'libs/auth/server';
 import type { AppEnv } from '../types';
 
 // In development mode we bypass JWT verification and inject a stub user so

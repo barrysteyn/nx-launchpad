@@ -22,12 +22,14 @@ function parseEntry(entry: string): ParsedSecret {
     );
   }
   const versionStr = trimmed.slice(0, colonIdx);
-  const version = parseInt(versionStr, 10);
-  if (!Number.isInteger(version) || version < 0) {
+  // Reject partial-numeric versions like "1abc" — parseInt would silently
+  // accept the numeric prefix and treat the entry as version 1, masking typos.
+  if (!/^\d+$/.test(versionStr)) {
     throw new Error(
       `Invalid version in BETTER_AUTH_SECRETS: "${versionStr}". Must be a non-negative integer.`,
     );
   }
+  const version = parseInt(versionStr, 10);
   const value = trimmed.slice(colonIdx + 1).trim();
   if (!value) {
     throw new Error(

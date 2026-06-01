@@ -1,5 +1,5 @@
 import type { Hyperdrive } from '@cloudflare/workers-types';
-import type { AuthPayload } from 'libs/auth-node';
+import type { AuthPayload } from 'libs/auth/server';
 import type { Db } from './middleware/db';
 
 // === Framework's required bindings ===

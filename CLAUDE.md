@@ -550,6 +550,17 @@ npx nx run <name>:dev
 
 Starts Vite dev server with the `@cloudflare/vite-plugin`. React SPA runs at `http://localhost:5173` with full HMR. Hono API routes (e.g. `http://localhost:5173/api/health`) run in the real workerd runtime simultaneously — no second process needed.
 
+#### Auth-scoped local dev (`local.staging.$URL:5175`)
+
+SPAs that authenticate against the deployed staging auth service must run on a hostname inside the auth cookie's scope (`.staging.$URL`), not `localhost`. The cookie is set by `https://auth.staging.$URL` with `Domain=.staging.$URL`; a SPA at `localhost` is outside that scope and will never receive the session cookie — sign-in succeeds, then loops.
+
+The `apps/web-app-portal` SPA's `vite.config.ts` binds dev to `local.staging.$URL:5175` instead. For this to work:
+
+1. **Public DNS A record `local.staging.$URL → 127.0.0.1`** must exist on the apex's Cloudflare zone, proxy status **DNS only** (grey cloud). Provisioned in `/onboard` Step 2.8 — every developer with `dig` access then gets it automatically; no `/etc/hosts` editing.
+2. **`URL` env var** must be set when running `nx run apps/web-app-portal:serve` (the serve target propagates it as `URL=$URL`). Either source `.env` (`set -a; . .env; set +a`) or rely on direnv.
+
+Verify with `dig +short local.staging.$URL` → `127.0.0.1`.
+
 ### Deployment (Cloudflare Workers)
 
 Deploys use `wrangler` via the `deploy` Nx target:

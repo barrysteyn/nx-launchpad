@@ -1,6 +1,12 @@
-import { createFileRoute, useSearch } from '@tanstack/react-router';
+import { createFileRoute, Link, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { authClient } from '../../lib/auth-client';
+import { AuthShell } from '../../components/AuthShell';
+import { Button } from '../../components/Button';
+import { FormError } from '../../components/FormError';
+import { Input } from '../../components/Input';
+import { Spinner } from '../../components/Spinner';
+import { Icons } from '../../components/icons';
 
 type ConfirmSearch = { token?: string };
 
@@ -15,94 +21,133 @@ function ConfirmResetPage() {
   const search = useSearch({ from: '/reset-password/confirm' });
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setErr(null);
+    if (password.length < 8) {
+      setErr('Password must be at least 8 characters.');
+      return;
+    }
     if (password !== confirm) {
-      setError('Passwords do not match');
+      setErr('Passwords do not match.');
       return;
     }
     if (!search.token) {
-      setError('Invalid or missing reset token');
+      setErr('Invalid or missing reset token.');
       return;
     }
-    const { error: err } = await authClient.resetPassword({
+    setLoading(true);
+    const { error } = await authClient.resetPassword({
       newPassword: password,
       token: search.token,
     });
-    if (err) setError(err.message ?? 'Failed to reset password');
-    else setDone(true);
+    setLoading(false);
+    if (error) {
+      setErr(error.message ?? 'Failed to reset password');
+      return;
+    }
+    setDone(true);
   }
 
   if (done) {
     return (
-      <div className="bg-white rounded-xl shadow p-8 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-gray-900">Password reset</h1>
-        <p className="text-sm text-gray-500">Your password has been updated.</p>
-        <a
-          href="/login"
-          className="inline-block text-blue-600 hover:underline text-sm"
-        >
-          Sign in
-        </a>
-      </div>
+      <AuthShell>
+        <div className="space-y-3 text-center">
+          <h2 className="text-[26px] tracking-tight font-semibold text-foreground">
+            Password updated
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            You can now sign in with your new password.
+          </p>
+          <div className="pt-4">
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 text-sm text-foreground font-medium underline underline-offset-4 decoration-border hover:decoration-foreground"
+            >
+              Sign in
+              <Icons.Arrow className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl shadow p-8 space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900 text-center">
-        New password
-      </h1>
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
+    <AuthShell>
+      <div className="space-y-1.5 mb-7">
+        <h2 className="text-[26px] tracking-tight font-semibold text-foreground">
+          Set a new password
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Choose a strong password you don't use elsewhere.
         </p>
-      )}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-gray-700"
-          >
-            New password
-          </label>
-          <input
-            id="password"
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-full border rounded-lg px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="confirm"
-            className="block text-sm font-medium text-gray-700"
-          >
-            Confirm password
-          </label>
-          <input
-            id="confirm"
-            type="password"
-            required
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            className="mt-1 block w-full border rounded-lg px-3 py-2 text-sm"
-          />
-        </div>
-        <button
+      </div>
+
+      <form className="grid gap-4" onSubmit={submit}>
+        <Input
+          id="password"
+          type={showPw ? 'text' : 'password'}
+          label="New password"
+          placeholder="At least 8 characters"
+          autoComplete="new-password"
+          required
+          pill
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => setShowPw((s) => !s)}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+            >
+              {showPw ? (
+                <Icons.EyeOff className="w-4 h-4" />
+              ) : (
+                <Icons.Eye className="w-4 h-4" />
+              )}
+            </button>
+          }
+        />
+        <Input
+          id="confirm"
+          type={showPw ? 'text' : 'password'}
+          label="Confirm new password"
+          placeholder="Re-type your password"
+          autoComplete="new-password"
+          required
+          pill
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+
+        <FormError message={err} />
+
+        <Button
           type="submit"
-          className="w-full bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-blue-700"
+          size="lg"
+          disabled={loading}
+          className="rounded-full! h-11"
         >
-          Reset password
-        </button>
+          {loading ? (
+            <>
+              <Spinner />
+              Updating…
+            </>
+          ) : (
+            <>
+              Reset password
+              <Icons.Arrow className="w-4 h-4" />
+            </>
+          )}
+        </Button>
       </form>
-    </div>
+    </AuthShell>
   );
 }

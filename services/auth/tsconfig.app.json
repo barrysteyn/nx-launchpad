@@ -16,7 +16,11 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "paths": {
+      "libs/styles/*": ["../../libs/styles/*"],
+      "libs/auth/*": ["../../libs/auth/src/*"]
+    }
   },
   "include": ["src/app"]
 }
