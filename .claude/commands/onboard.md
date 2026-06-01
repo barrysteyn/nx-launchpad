@@ -400,7 +400,47 @@ If exit code non-zero, **do not halt**. Print this warning and continue:
 
 > "**Warning:** Branch protection on `main` is not configured. This is recommended but not required (it needs a paid GitHub plan for private repos). Add it later at the repo's Settings → Branches when available."
 
-### 2.8 — All checks passed
+### 2.8 — Local-dev DNS records (optional)
+
+For developers who need to run consumer SPAs locally against the deployed staging auth service, two public DNS records must exist on the apex domain. Both point at loopback (`127.0.0.1`) so they only affect each developer's machine — the records exist publicly only to spare every fresh contributor from editing `/etc/hosts`.
+
+**Why DNS instead of `/etc/hosts`:** session cookies issued by `https://auth.staging.$URL` are scoped to `.staging.$URL`. The local SPA must run on a hostname under that scope (e.g. `http://local.staging.$URL:5175`) for the browser to attach the cookie. A public DNS A record at `local.staging.$URL → 127.0.0.1` makes that hostname resolve to loopback for every developer with no per-machine setup. There is no security exposure — the record only points at each user's own loopback.
+
+**Skip this substep if:**
+
+- `$URL` is a placeholder like `example.com` (no real Cloudflare zone), or
+- No SPAs in this workspace need to talk to a deployed auth service (e.g. auth was not enabled, or all dev runs against a local auth instance).
+
+Otherwise:
+
+> "Create two A records on the Cloudflare zone for `$URL`:
+>
+> | Name            | Full record               | IPv4        | Proxy status          | TTL  |
+> | --------------- | ------------------------- | ----------- | --------------------- | ---- |
+> | `local.staging` | `local.staging.$URL`      | `127.0.0.1` | DNS only (grey cloud) | Auto |
+> | `local`         | `local.$URL` _(optional)_ | `127.0.0.1` | DNS only (grey cloud) | Auto |
+>
+> The second record is optional — add it only if you want a local-production-equivalent dev experience. **Proxy status must be DNS only** (grey cloud) — Cloudflare refuses to proxy `127.0.0.1`.
+>
+> Where: Cloudflare dashboard → `$URL` zone → DNS → Records → Add record.
+>
+> Press Enter here when done (or 'skip' to defer)."
+
+After they confirm (and didn't say skip), verify the staging record resolves:
+
+```bash
+dig +short "local.staging.$URL"
+```
+
+Expected output: `127.0.0.1`. If empty, wait ~60s for negative cache to expire, then flush local resolver (macOS):
+
+```bash
+sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+```
+
+If still empty after flushing, the record was likely not created — direct the user back to Cloudflare DNS.
+
+### 2.9 — All checks passed
 
 Print:
 
